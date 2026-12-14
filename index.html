@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>우리들의 엔딩크레딧</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { min-height: 100vh; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 14px; padding: 10px 18px; background: #fff; border-bottom: 2px solid var(--line); }
+  header h1 { margin: 0; font-size: 24px; color: var(--pri); white-space: nowrap; }
+  .steps { display: flex; gap: 6px; flex-wrap: wrap; }
+  .steps span { padding: 6px 12px; border-radius: 999px; background: #f3ebe1; color: var(--sub); font-family: 'Jua', sans-serif; font-size: 15px; }
+  .steps span.on { background: var(--pri); color: #fff; }
+  .steps span.done { background: #FFE2D8; color: var(--pri-d); cursor: pointer; }
+  .who-now { margin-left: auto; font-family: 'Jua', sans-serif; font-size: 18px; white-space: nowrap; }
+  main { flex: 1; display: flex; flex-direction: column; padding: 16px 20px; gap: 14px; max-width: 1400px; width: 100%; margin: 0 auto; }
+  .panel { background: var(--card); border-radius: var(--r); padding: 20px 24px; box-shadow: 0 2px 0 var(--line); }
+  .title { font-family: 'Jua', sans-serif; font-size: 28px; margin: 0 0 6px; }
+  .hint { color: var(--sub); font-size: 17px; margin: 0 0 14px; }
+  .nav { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+
+  /* 입장 */
+  .code-box { max-width: 460px; margin: 8vh auto 0; text-align: center; }
+  .code-box input { font-size: 34px; text-align: center; letter-spacing: 8px; margin: 14px 0; }
+
+  /* 이름 */
+  .names { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .names button { border: 2px solid var(--line); background: #fff; border-radius: 14px; padding: 14px 10px; font-size: 20px; font-family: 'Jua', sans-serif; color: var(--ink); text-align: left; display: flex; align-items: center; gap: 8px; }
+  .names button:hover { border-color: var(--pri); }
+  .names .no { display: inline-grid; place-items: center; min-width: 32px; height: 32px; border-radius: 50%; background: #f3ebe1; font-size: 16px; }
+  .names .ck { margin-left: auto; color: var(--ok); font-size: 15px; }
+
+  /* 자리 */
+  .seat-wrap { width: 100%; aspect-ratio: 16 / 9; max-height: 66vh; border-radius: var(--r); box-shadow: 0 2px 0 var(--line); }
+  .pick { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; border: 5px dashed #fff; background: rgba(255,122,89,.85); color: #fff; font-family: 'Jua', sans-serif; display: grid; place-items: center; z-index: 200; box-shadow: 0 4px 14px rgba(0,0,0,.25); animation: bob 1.6s ease-in-out infinite; }
+  .pick:hover { background: var(--pri-d); }
+  @keyframes bob { 50% { transform: translate(-50%, -58%); } }
+  .seat.mine .tag { background: var(--pri); color: #fff; }
+  .seat-info { font-family: 'Jua', sans-serif; font-size: 22px; }
+
+  /* 캐릭터 */
+  .maker { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; gap: 18px; align-items: start; }
+  .preview { background: linear-gradient(#DDF1FC, #FFF8EE); border-radius: var(--r); padding: 16px; text-align: center; position: sticky; top: 10px; }
+  .preview svg { width: 100%; max-height: 52vh; }
+  .flip { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
+  .opts { display: flex; flex-direction: column; gap: 12px; }
+  .opt-row h3 { margin: 0 0 6px; font-size: 19px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 3px solid transparent; background: #f3ebe1; border-radius: 12px; padding: 4px; display: grid; place-items: center; min-width: 54px; font-size: 15px; color: var(--ink); }
+  .chip.sel { border-color: var(--pri); background: #FFE2D8; }
+  .chip .sw { width: 38px; height: 38px; border-radius: 50%; border: 2px solid rgba(0,0,0,.18); }
+  .chip svg { width: 64px; height: 64px; }
+  .chip small { display: block; font-size: 13px; color: var(--sub); }
+
+  /* 인사말 */
+  .msg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  textarea { min-height: 150px; resize: vertical; font-size: 22px; line-height: 1.5; }
+  .count { text-align: right; color: var(--sub); }
+  .voices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .voices button { border: 3px solid var(--line); background: #fff; border-radius: 14px; padding: 12px 6px; font-size: 19px; font-family: 'Jua', sans-serif; color: var(--ink); }
+  .voices button.sel { border-color: var(--pri); background: #FFE2D8; }
+  .slider { display: grid; grid-template-columns: 90px 1fr 50px; align-items: center; gap: 8px; font-size: 16px; margin-top: 8px; }
+  .slider input { width: 100%; accent-color: var(--pri); }
+  .vsel { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+
+  /* 확인 */
+  .tvcard { display: grid; grid-template-columns: 220px 1fr; gap: 20px; align-items: center; background: radial-gradient(ellipse at 50% 30%, #2C3E73, #141B33 70%); color: #fff; border-radius: var(--r); padding: 24px; border: 12px solid #1C1F26; }
+  .tvcard svg { width: 100%; }
+  .tvcard .nm { font-family: 'Jua', sans-serif; font-size: 30px; color: #FFD66B; }
+  .tvcard .ms { font-family: 'Jua', sans-serif; font-size: 26px; line-height: 1.5; margin-top: 8px; word-break: keep-all; }
+  .done-box { text-align: center; padding: 30px; }
+  .done-box svg { width: 220px; animation: hop 1s ease-in-out infinite; }
+  @keyframes hop { 50% { transform: translateY(-14px); } }
+  @media (max-width: 860px) { .maker, .msg-grid, .tvcard { grid-template-columns: 1fr; } .preview { position: static; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎬 우리들의 엔딩크레딧</h1>
+  <div class="steps" id="steps"></div>
+  <div class="who-now" id="whoNow"></div>
+</header>
+<main id="main"></main>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+(function () {
+  const { $, $$, esc, api } = EC;
+  const main = $('#main');
+  const STEPS = [['seat', '① 자리'], ['char', '② 캐릭터'], ['msg', '③ 인사말·목소리'], ['check', '④ 내기']];
+  const st = {
+    code: localStorage.getItem('ec_code') || '',
+    roster: [], className: '', me: null,
+    seat: '', char: null, msg: '', voice: Object.assign({}, EC.DEFAULT_VOICE),
+    step: '', reached: 0, previewView: 'front'
+  };
+  if (EC.isDemo) document.body.insertAdjacentHTML('beforeend', '<div class="demo-badge">체험 모드</div>');
+
+  function toast(t, ms) {
+    const el = document.createElement('div'); el.className = 'toast'; el.textContent = t;
+    document.body.appendChild(el); setTimeout(() => el.remove(), ms || 2600);
+  }
+  function renderSteps() {
+    const box = $('#steps');
+    if (!st.me) { box.innerHTML = ''; $('#whoNow').textContent = ''; return; }
+    box.innerHTML = STEPS.map(([k, l], i) => `<span data-k="${k}" class="${st.step === k ? 'on' : i <= st.reached ? 'done' : ''}">${l}</span>`).join('');
+    $$('span.done', box).forEach((s) => s.onclick = () => go(s.dataset.k));
+    $('#whoNow').innerHTML = `${st.me.no}번 ${esc(st.me.name)} <button class="btn ghost small" id="notMe">내가 아니에요</button>`;
+    $('#notMe').onclick = () => { st.me = null; showWho(); };
+  }
+  function go(k) {
+    st.step = k;
+    const i = STEPS.findIndex((s) => s[0] === k);
+    if (i > st.reached) st.reached = i;
+    renderSteps();
+    window.scrollTo(0, 0);
+    ({ seat: showSeat, char: showChar, msg: showMsg, check: showCheck })[k]();
+  }
+
+  /* ---------- 입장 코드 ---------- */
+  function showCode(msg) {
+    st.step = ''; renderSteps();
+    main.innerHTML = `<div class="panel code-box">
+      <p class="title">입장 코드를 넣어요</p>
+      <p class="hint">선생님이 알려 주신 숫자를 넣어요.${EC.isDemo ? ' (체험 모드 코드: 1234)' : ''}</p>
+      <input type="text" id="code" inputmode="numeric" maxlength="8" value="${esc(st.code)}" autocomplete="off">
+      <p class="hint" style="color:var(--warn)">${esc(msg || '')}</p>
+      <button class="btn" id="enter">들어가기</button></div>`;
+    const inp = $('#code'); inp.focus();
+    const enter = async () => {
+      st.code = inp.value.trim(); if (!st.code) return;
+      $('#enter').disabled = true;
+      const r = await api('roster', { code: st.code });
+      if (!r.ok) { showCode(EC.errText(r)); return; }
+      localStorage.setItem('ec_code', st.code);
+      st.roster = r.students; st.className = r.className;
+      showWho();
+    };
+    $('#enter').onclick = enter;
+    inp.onkeydown = (e) => { if (e.key === 'Enter') enter(); };
+  }
+
+  /* ---------- 이름 고르기 ---------- */
+  function showWho() {
+    st.me = null; st.step = ''; renderSteps();
+    main.innerHTML = `<div class="panel"><p class="title">${esc(st.className)} — 내 이름을 눌러요</p>
+      <p class="hint">✓ 표시는 이미 낸 친구예요. 내 것을 고치고 싶으면 내 이름을 다시 누르면 돼요.</p>
+      <div class="names">${st.roster.map((s) => `<button data-no="${s.no}"><span class="no">${s.no}</span>${esc(s.name)}${s.submitted ? '<span class="ck">✓ 냈음</span>' : ''}</button>`).join('')}</div></div>`;
+    $$('.names button').forEach((b) => b.onclick = async () => {
+      b.disabled = true;
+      const r = await api('mine', { code: st.code, no: +b.dataset.no });
+      if (!r.ok) { toast(EC.errText(r)); b.disabled = false; return; }
+      const s = r.student;
+      st.me = { no: s.no, name: s.name };
+      st.seat = s.seat || ''; st.char = s.char ? EC.normChar(s.char) : EC.randomChar();
+      st.msg = s.msg || ''; st.voice = Object.assign({}, EC.DEFAULT_VOICE, s.voice || {});
+      st.reached = s.time ? 3 : 0;
+      go('seat');
+    });
+  }
+
+  /* ---------- 자리 고르기 ---------- */
+  async function refreshRoster() {
+    const r = await api('roster', { code: st.code });
+    if (r.ok) { st.roster = r.students; st.className = r.className; }
+  }
+  async function showSeat() {
+    main.innerHTML = `<div class="panel"><p class="title">교실에서 내 자리를 골라요</p>
+      <p class="hint">앞에 TV와 칠판이 있어요. 지금 앉아 있는 자리의 <b style="color:var(--pri)">＋</b> 를 눌러요.</p>
+      <div class="stage-holder seat-wrap" id="holder"><div class="stage" id="stage"></div></div></div>
+      <div class="nav"><button class="btn ghost" id="back">← 이름 다시 고르기</button><span class="seat-info" id="seatInfo"></span><button class="btn" id="next">다음: 캐릭터 만들기 →</button></div>`;
+    $('#back').onclick = showWho;
+    $('#next').onclick = () => go('char');
+    await refreshRoster();
+    drawSeats();
+    EC.fitStage($('#stage'), $('#holder'));
+  }
+  function drawSeats() {
+    const stage = $('#stage'); if (!stage) return;
+    stage.innerHTML = EC.classroomSVG({ boardLeft: '내 자리는 어디?', boardRight: st.className });
+    const taken = {};
+    st.roster.forEach((s) => { if (s.seat && s.no !== st.me.no) taken[s.seat] = s; });
+    EC.SEATS.forEach((id) => {
+      const mine = id === st.seat, other = taken[id];
+      const el = EC.makeSeatEl(id, mine ? st.char : other ? other.char : null);
+      if (mine) { el.classList.add('mine'); $('.tag', el).textContent = '나'; }
+      else if (other) $('.tag', el).textContent = other.name;
+      stage.appendChild(el);
+      if (!mine && !other) {
+        const g = EC.seatGeom(id), d = Math.round(56 + 60 * g.s);
+        const b = document.createElement('button');
+        b.className = 'pick'; b.textContent = '＋';
+        b.style.cssText = `left:${g.x}px;top:${g.y - 95 * g.s}px;width:${d}px;height:${d}px;font-size:${d * 0.55}px`;
+        b.title = EC.seatLabel(id);
+        b.onclick = () => { st.seat = id; drawSeats(); };
+        stage.appendChild(b);
+      }
+    });
+    $('#seatInfo').textContent = st.seat ? '내 자리: ' + EC.seatLabel(st.seat) : '아직 자리를 안 골랐어요';
+    $('#next').disabled = !st.seat;
+  }
+
+  /* ---------- 캐릭터 만들기 ---------- */
+  const GROUPS = [
+    ['skin', '피부색', 'color'], ['hair', '머리 모양', 'hair'], ['hairColor', '머리 색', 'color'],
+    ['eyes', '눈', 'face'], ['mouth', '입', 'face'], ['blush', '볼터치', 'face'],
+    ['top', '옷', 'body'], ['topColor', '옷 색', 'color'], ['pants', '바지 색', 'color'], ['acc', '꾸미기', 'head']
+  ];
+  function showChar() {
+    main.innerHTML = `<div class="maker">
+      <div class="preview panel"><div id="pv"></div>
+        <div class="flip"><button class="btn small" data-v="front">앞모습</button><button class="btn ghost small" data-v="back">뒷모습</button><button class="btn ghost small" id="rand">🎲 아무거나</button></div></div>
+      <div class="opts panel" id="opts"></div></div>
+      <div class="nav"><button class="btn ghost" id="back">← 자리</button><button class="btn" id="next">다음: 인사말 쓰기 →</button></div>`;
+    $$('.flip [data-v]').forEach((b) => b.onclick = () => {
+      st.previewView = b.dataset.v;
+      $$('.flip [data-v]').forEach((x) => x.classList.toggle('ghost', x !== b));
+      drawPreview();
+    });
+    $('#rand').onclick = () => { st.char = EC.randomChar(); drawPreview(); drawOpts(); };
+    $('#back').onclick = () => go('seat');
+    $('#next').onclick = () => go('msg');
+    drawPreview(); drawOpts();
+  }
+  function drawPreview() { $('#pv').innerHTML = EC.charSVG(st.char, st.previewView); }
+  function drawOpts() {
+    const box = $('#opts');
+    box.innerHTML = GROUPS.map(([k, label, kind]) => {
+      const chips = EC.CHAR_OPTIONS[k].map((o) => {
+        const sel = st.char[k] === o.v ? ' sel' : '';
+        let inner;
+        if (kind === 'color') inner = `<span class="sw" style="background:${o.color}"></span>`;
+        else {
+          const c = Object.assign({}, st.char, { [k]: o.v });
+          const view = 'front', crop = kind === 'body' ? 'bust' : 'head';
+          inner = EC.charSVG(c, view, { crop }) + `<small>${esc(o.label)}</small>`;
+        }
+        return `<button class="chip${sel}" data-k="${k}" data-v="${esc(JSON.stringify(o.v))}" title="${esc(o.label || '')}">${inner}</button>`;
+      }).join('');
+      return `<div class="opt-row"><h3>${label}</h3><div class="chips">${chips}</div></div>`;
+    }).join('');
+    $$('.chip', box).forEach((b) => b.onclick = () => {
+      st.char[b.dataset.k] = JSON.parse(b.dataset.v);
+      drawPreview(); drawOpts();
+    });
+  }
+
+  /* ---------- 인사말, 목소리 ---------- */
+  const MAX = 80;
+  async function showMsg() {
+    main.innerHTML = `<div class="msg-grid">
+      <div class="panel"><p class="title">반 친구들과 선생님께 한마디</p>
+        <p class="hint">엔딩크레딧에서 TV에 나오고, 컴퓨터 목소리가 읽어 줘요.</p>
+        <textarea id="msg" maxlength="${MAX}" placeholder="예) 1년 동안 같이 놀아 줘서 고마워! 5학년 때도 친하게 지내자!"></textarea>
+        <div class="count"><span id="cnt">0</span> / ${MAX}자</div></div>
+      <div class="panel"><p class="title">내 목소리 고르기</p>
+        <p class="hint">눌러 보고 마음에 드는 걸 골라요. 선생님 컴퓨터에서는 조금 다르게 들릴 수 있어요.</p>
+        <div class="voices" id="presets"></div>
+        <div class="vsel" id="vsel"></div>
+        <div class="slider"><span>높낮이</span><input type="range" id="pitch" min="0.1" max="2" step="0.1"><span id="pv2"></span></div>
+        <div class="slider"><span>빠르기</span><input type="range" id="rate" min="0.6" max="1.6" step="0.05"><span id="rv"></span></div>
+        <p style="margin:14px 0 0"><button class="btn green" id="listen">▶ 내 인사말 들어 보기</button></p></div></div>
+      <div class="nav"><button class="btn ghost" id="back">← 캐릭터</button><button class="btn" id="next">다음: 확인하고 내기 →</button></div>`;
+    const ta = $('#msg');
+    ta.value = st.msg;
+    const upd = () => { st.msg = ta.value; $('#cnt').textContent = ta.value.length; $('#next').disabled = !ta.value.trim(); };
+    ta.oninput = upd; upd();
+    $('#presets').innerHTML = EC.VOICE_PRESETS.map((p) => `<button data-k="${p.key}">${p.label}</button>`).join('');
+    $$('#presets button').forEach((b) => b.onclick = () => {
+      const p = EC.VOICE_PRESETS.find((x) => x.key === b.dataset.k);
+      Object.assign(st.voice, { pitch: p.pitch, rate: p.rate, preset: p.key });
+      syncVoiceUI(); EC.speak(st.msg.trim() || '안녕! 이 목소리 어때?', st.voice);
+    });
+    $('#pitch').oninput = (e) => { st.voice.pitch = +e.target.value; st.voice.preset = ''; syncVoiceUI(); };
+    $('#rate').oninput = (e) => { st.voice.rate = +e.target.value; st.voice.preset = ''; syncVoiceUI(); };
+    $('#listen').onclick = () => EC.speak(st.msg.trim() || '인사말을 먼저 써 주세요.', st.voice);
+    $('#back').onclick = () => { EC.stopSpeak(); go('char'); };
+    $('#next').onclick = () => { EC.stopSpeak(); go('check'); };
+    syncVoiceUI();
+    const vs = await EC.voicesReady();
+    const box = $('#vsel'); if (!box) return;
+    if (vs.length > 1) {
+      box.innerHTML = vs.map((v, i) => `<button class="btn small ${i === (st.voice.v % vs.length) ? '' : 'ghost'}" data-i="${i}">🎙️ 목소리 ${i + 1}</button>`).join('');
+      $$('button', box).forEach((b) => b.onclick = () => { st.voice.v = +b.dataset.i; $$('button', box).forEach((x) => x.classList.toggle('ghost', x !== b)); EC.speak(st.msg.trim() || '안녕! 이 목소리 어때?', st.voice); });
+    } else if (!vs.length) box.innerHTML = '<p class="hint">이 컴퓨터에서는 한국어 목소리를 찾지 못했어요. 그래도 골라 두면 상영할 때 선생님 컴퓨터 목소리로 나와요.</p>';
+  }
+  function syncVoiceUI() {
+    $$('#presets button').forEach((b) => b.classList.toggle('sel', b.dataset.k === st.voice.preset));
+    $('#pitch').value = st.voice.pitch; $('#rate').value = st.voice.rate;
+    $('#pv2').textContent = (+st.voice.pitch).toFixed(1); $('#rv').textContent = (+st.voice.rate).toFixed(2);
+  }
+
+  /* ---------- 확인, 내기 ---------- */
+  function showCheck() {
+    main.innerHTML = `<div class="panel"><p class="title">이렇게 TV에 나와요</p>
+      <p class="hint">자리: <b>${esc(EC.seatLabel(st.seat))}</b> · 고치고 싶으면 위의 단계를 눌러요.</p>
+      <div class="tvcard"><div>${EC.charSVG(st.char, 'front')}</div><div><div class="nm">${st.me.no}번 ${esc(st.me.name)}</div><div class="ms">${esc(st.msg.trim())}</div></div></div></div>
+      <div class="nav"><button class="btn ghost" id="back">← 인사말</button><button class="btn green" id="send" style="font-size:22px;padding:14px 34px">🎬 다 됐어요! 내기</button></div>`;
+    $('#back').onclick = () => go('msg');
+    $('#send').onclick = send;
+  }
+  async function send() {
+    const btn = $('#send'); btn.disabled = true; btn.textContent = '보내는 중…';
+    const r = await api('submit', { code: st.code, no: st.me.no, seat: st.seat, char: st.char, msg: st.msg.trim(), voice: st.voice });
+    if (!r.ok) {
+      toast(EC.errText(r), 3600);
+      if (r.err === 'seat_taken') { st.seat = ''; go('seat'); return; }
+      btn.disabled = false; btn.textContent = '🎬 다시 내기'; return;
+    }
+    st.step = ''; renderSteps();
+    main.innerHTML = `<div class="panel done-box">${EC.charSVG(Object.assign({}, st.char, { eyes: 'happy', mouth: 'grin' }), 'front')}
+      <p class="title">다 했어요! 🎉</p><p class="hint">종업식 날 TV에서 만나요. 고치고 싶으면 이름을 다시 누르면 돼요.</p>
+      <button class="btn ghost" id="again">처음 화면으로</button></div>`;
+    $('#again').onclick = async () => { await refreshRoster(); showWho(); };
+  }
+
+  /* 시작 */
+  if (st.code) {
+    api('roster', { code: st.code }).then((r) => {
+      if (!r.ok) return showCode(r.err === 'code' ? '' : EC.errText(r));
+      st.roster = r.students; st.className = r.className; showWho();
+    });
+  } else showCode();
+})();
+</script>
+</body>
+</html>

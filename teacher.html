@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>엔딩크레딧 — 선생님</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 22px; background: #fff; border-bottom: 2px solid var(--line); flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 24px; color: var(--pri); }
+  .tabs { display: flex; gap: 6px; }
+  .tabs button { border: 0; background: #f3ebe1; border-radius: 12px; padding: 9px 16px; font-family: 'Jua', sans-serif; font-size: 17px; color: var(--ink); }
+  .tabs button.on { background: var(--pri); color: #fff; }
+  main { max-width: 1250px; margin: 0 auto; padding: 18px 20px 60px; }
+  .panel { background: #fff; border-radius: var(--r); padding: 20px 24px; box-shadow: 0 2px 0 var(--line); margin-bottom: 16px; }
+  .title { font-family: 'Jua', sans-serif; font-size: 24px; margin: 0 0 6px; }
+  .hint { color: var(--sub); margin: 0 0 12px; line-height: 1.6; }
+  .login { max-width: 420px; margin: 10vh auto; text-align: center; }
+  .login input { margin: 10px 0; text-align: center; }
+  .stat { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+  .big { font-family: 'Jua', sans-serif; font-size: 34px; color: var(--pri); }
+  .missing span { display: inline-block; background: #FFE2D8; color: var(--pri-d); border-radius: 999px; padding: 3px 12px; margin: 3px; font-size: 15px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 8px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; text-align: left; }
+  th { font-size: 14px; color: var(--sub); font-weight: 600; }
+  td.face svg { width: 56px; height: 56px; display: block; }
+  td.msg textarea { min-height: 56px; font-size: 16px; padding: 6px 10px; resize: vertical; }
+  tr.off td { opacity: .45; }
+  tr.none td.msg { color: var(--sub); }
+  .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .form { display: grid; grid-template-columns: 150px 1fr; gap: 10px 14px; align-items: center; max-width: 720px; }
+  .form label { font-weight: 600; }
+  #roster { min-height: 320px; font-size: 17px; line-height: 1.55; }
+  .show-box { display: grid; grid-template-columns: 1fr 260px; gap: 20px; align-items: center; }
+  .url { font-family: Consolas, monospace; font-size: 16px; background: #f6f1ea; padding: 8px 12px; border-radius: 10px; word-break: break-all; }
+  #qr svg, #qr img { width: 240px; height: 240px; }
+  ol.how li { margin: 6px 0; line-height: 1.6; }
+  kbd { background: #f3ebe1; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; padding: 1px 7px; font-family: inherit; }
+</style>
+</head>
+<body>
+<header><h1>🎬 엔딩크레딧 — 선생님</h1><div class="tabs" id="tabs"></div><div style="margin-left:auto" id="hdrR"></div></header>
+<main id="main"></main>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="qrcode.js"></script>
+<script>
+(function () {
+  const { $, $$, esc, api } = EC;
+  const main = $('#main');
+  let pw = sessionStorage.getItem('ec_pw') || '';
+  let data = null, tab = 'status';
+  if (EC.isDemo) document.body.insertAdjacentHTML('beforeend', '<div class="demo-badge">체험 모드</div>');
+  function toast(t, ms) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), ms || 2400); }
+
+  /* ---------- 로그인 ---------- */
+  async function start() {
+    if (pw) { const r = await api('tAll', { pw }); if (r.ok) { data = r; return showTabs(); } }
+    const s = await api('tStatus', {});
+    if (!s.ok) { main.innerHTML = `<div class="panel login"><p class="title">연결이 안 돼요</p><p class="hint">${esc(EC.errText(s))}</p><button class="btn" onclick="location.reload()">다시 시도</button></div>`; return; }
+    if (!s.hasPw) {
+      main.innerHTML = `<div class="panel login"><p class="title">처음이시네요! 비밀번호를 정해요</p>
+        <p class="hint">선생님 화면과 상영 화면에 들어갈 때 쓰는 비밀번호예요. 학생들에게는 알려 주지 마세요.</p>
+        <input type="password" id="p1" placeholder="비밀번호 (4자 이상)"><input type="password" id="p2" placeholder="한 번 더">
+        <p class="hint" id="err" style="color:var(--warn)"></p><button class="btn" id="ok">정하기</button></div>`;
+      $('#ok').onclick = async () => {
+        const a = $('#p1').value, b = $('#p2').value;
+        if (a.length < 4) return ($('#err').textContent = '4자 이상으로 정해 주세요.');
+        if (a !== b) return ($('#err').textContent = '두 번 넣은 비밀번호가 달라요.');
+        const r = await api('tSetPw', { pw: a });
+        if (!r.ok) return ($('#err').textContent = EC.errText(r));
+        login(a);
+      };
+    } else {
+      main.innerHTML = `<div class="panel login"><p class="title">선생님 비밀번호</p>
+        <input type="password" id="p1" autofocus><p class="hint" id="err" style="color:var(--warn)"></p><button class="btn" id="ok">들어가기</button>
+        <p class="hint" style="margin-top:18px;font-size:14px">비밀번호를 잊으셨으면 구글 시트 '설정' 탭의 '선생님비밀번호' 칸을 지우고 새로 정하면 돼요.</p></div>`;
+      const go = () => login($('#p1').value, true);
+      $('#ok').onclick = go; $('#p1').onkeydown = (e) => { if (e.key === 'Enter') go(); };
+    }
+  }
+  async function login(p, showErr) {
+    const r = await api('tAll', { pw: p });
+    if (!r.ok) { if (showErr) $('#err').textContent = EC.errText(r); return; }
+    pw = p; sessionStorage.setItem('ec_pw', p); data = r; showTabs();
+  }
+  async function reload() { const r = await api('tAll', { pw }); if (r.ok) data = r; else toast(EC.errText(r)); }
+
+  /* ---------- 탭 ---------- */
+  function showTabs() {
+    const T = [['status', '📋 제출 현황'], ['setup', '⚙️ 명단·설정'], ['show', '🎬 상영하기']];
+    $('#tabs').innerHTML = T.map(([k, l]) => `<button data-k="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('');
+    $$('#tabs button').forEach((b) => b.onclick = () => { tab = b.dataset.k; showTabs(); });
+    $('#hdrR').innerHTML = `<button class="btn ghost small" id="refresh">↻ 새로 불러오기</button>`;
+    $('#refresh').onclick = async () => { await reload(); showTabs(); toast('새로 불러왔어요'); };
+    ({ status: showStatus, setup: showSetup, show: showShow })[tab]();
+  }
+
+  /* ---------- 제출 현황 ---------- */
+  function showStatus() {
+    const S = data.students, done = S.filter((s) => s.time);
+    const miss = S.filter((s) => !s.time);
+    main.innerHTML = `<div class="panel"><div class="stat"><span class="big">${done.length} / ${S.length}명</span><span>냈어요.</span>
+        ${miss.length ? `<span class="missing">아직 안 낸 친구: ${miss.map((s) => `<span>${s.no} ${esc(s.name)}</span>`).join('')}</span>` : '<span>🎉 모두 냈어요!</span>'}</div>
+        <p class="hint" style="margin-top:10px">인사말을 고치면 <b>저장</b> 버튼이 나와요. '상영 빼기'를 누르면 그 학생은 TV 차례에서 빠져요(마지막 이름 크레딧에는 나와요).</p></div>
+      <div class="panel"><table><thead><tr><th>번호</th><th>이름</th><th></th><th>자리</th><th style="width:44%">인사말</th><th>목소리</th><th></th></tr></thead><tbody>
+      ${S.map((s) => `<tr data-no="${s.no}" class="${s.exclude ? 'off' : ''} ${s.time ? '' : 'none'}">
+        <td>${s.no}</td><td><b>${esc(s.name)}</b></td>
+        <td class="face">${s.char ? EC.charSVG(s.char, 'front', { crop: 'head' }) : ''}</td>
+        <td>${s.seat ? esc(EC.seatLabel(s.seat)) : '-'}</td>
+        <td class="msg">${s.time ? `<textarea maxlength="100">${esc(s.msg)}</textarea>` : '아직 안 냈어요'}</td>
+        <td>${s.time ? '<button class="btn ghost small" data-a="play">▶</button>' : ''}</td>
+        <td><div class="acts">${s.time ? `<button class="btn small hidden" data-a="save">저장</button><button class="btn ghost small" data-a="ex">${s.exclude ? '상영 넣기' : '상영 빼기'}</button><button class="btn ghost small" data-a="clear">지우기</button>` : ''}</div></td></tr>`).join('')}
+      </tbody></table></div>`;
+    $$('tbody tr').forEach((tr) => {
+      const no = +tr.dataset.no, s = data.students.find((x) => x.no === no);
+      const ta = $('textarea', tr), save = $('[data-a=save]', tr);
+      if (ta) ta.oninput = () => save.classList.toggle('hidden', ta.value === s.msg);
+      tr.addEventListener('click', async (e) => {
+        const a = e.target.dataset && e.target.dataset.a; if (!a) return;
+        if (a === 'play') EC.speak(ta.value, s.voice);
+        if (a === 'save') { const r = await api('tStudent', { pw, no, patch: { msg: ta.value } }); if (r.ok) { s.msg = ta.value; save.classList.add('hidden'); toast('저장했어요'); } else toast(EC.errText(r)); }
+        if (a === 'ex') { const r = await api('tStudent', { pw, no, patch: { exclude: !s.exclude } }); if (r.ok) { s.exclude = !s.exclude; showStatus(); } else toast(EC.errText(r)); }
+        if (a === 'clear') {
+          if (!e.target.dataset.sure) { e.target.dataset.sure = '1'; e.target.textContent = '정말 지울까요?'; e.target.classList.remove('ghost'); e.target.style.background = 'var(--warn)'; setTimeout(() => { if (e.target.isConnected) { delete e.target.dataset.sure; e.target.textContent = '지우기'; e.target.classList.add('ghost'); e.target.style.background = ''; } }, 3500); return; }
+          const r = await api('tStudent', { pw, no, patch: { clear: true } });
+          if (r.ok) { await reload(); showStatus(); toast(`${s.name} 학생 것을 지웠어요. 다시 낼 수 있어요.`); } else toast(EC.errText(r));
+        }
+      });
+    });
+  }
+
+  /* ---------- 명단, 설정 ---------- */
+  function showSetup() {
+    const st = data.settings;
+    main.innerHTML = `<div class="panel"><p class="title">반 정보</p>
+      <div class="form">
+        <label>반 이름</label><input type="text" id="className" value="${esc(st.className)}">
+        <label>담임 선생님</label><input type="text" id="teacherName" value="${esc(st.teacherName)}" placeholder="크레딧 마지막에 나와요">
+        <label>함께한 기간</label><input type="text" id="period" value="${esc(st.period)}">
+        <label>학생 입장 코드</label><input type="text" id="code" value="${esc(st.code)}" placeholder="학생들이 처음에 넣는 숫자">
+      </div><p style="margin:14px 0 0"><button class="btn" id="saveSet">반 정보 저장</button></p></div>
+      <div class="panel"><p class="title">학생 명단</p>
+      <p class="hint">한 줄에 한 명씩, <b>번호 순서대로</b> 성까지 넣어요. 줄 순서가 곧 번호예요. 이미 낸 학생이 있을 때 순서를 바꾸면 내용이 다른 번호에 붙으니 조심하세요.</p>
+      <textarea id="roster">${esc(data.students.map((s) => s.name).join('\n'))}</textarea>
+      <p class="hint" id="rcount"></p><button class="btn" id="saveRoster">명단 저장</button></div>
+      <div class="panel"><p class="title">비밀번호 바꾸기</p><div class="form"><label>새 비밀번호</label><input type="password" id="newPw"></div>
+      <p style="margin:12px 0 0"><button class="btn ghost" id="savePw">바꾸기</button></p></div>
+      ${EC.isDemo ? '<div class="panel"><p class="title">체험 모드</p><p class="hint">지금은 가짜 자료로 움직이는 체험 모드예요.</p><button class="btn ghost" id="resetDemo">체험 자료 처음으로 되돌리기</button></div>' : ''}`;
+    const cnt = () => { $('#rcount').textContent = `지금 ${$('#roster').value.split('\n').filter((x) => x.trim()).length}명`; };
+    $('#roster').oninput = cnt; cnt();
+    $('#saveSet').onclick = async () => {
+      const s = {}; ['className', 'teacherName', 'period', 'code'].forEach((k) => s[k] = $('#' + k).value.trim());
+      if (!s.code) return toast('입장 코드를 넣어 주세요.');
+      const r = await api('tSettings', { pw, settings: s }); if (r.ok) { Object.assign(data.settings, s); toast('저장했어요'); } else toast(EC.errText(r));
+    };
+    $('#saveRoster').onclick = async () => {
+      const names = $('#roster').value.split('\n').map((x) => x.trim()).filter(Boolean);
+      const r = await api('tRoster', { pw, names }); if (r.ok) { await reload(); toast(`명단 ${names.length}명을 저장했어요`); } else toast(EC.errText(r));
+    };
+    $('#savePw').onclick = async () => {
+      const n = $('#newPw').value; if (n.length < 4) return toast('4자 이상으로 정해 주세요.');
+      const r = await api('tChangePw', { pw, newPw: n }); if (r.ok) { pw = n; sessionStorage.setItem('ec_pw', n); $('#newPw').value = ''; toast('비밀번호를 바꿨어요'); } else toast(EC.errText(r));
+    };
+    if ($('#resetDemo')) $('#resetDemo').onclick = () => { EC.demoReset(); sessionStorage.removeItem('ec_pw'); location.reload(); };
+  }
+
+  /* ---------- 상영 ---------- */
+  function showShow() {
+    const stuUrl = new URL('index.html', location.href).href.replace(/[?#].*$/, '');
+    main.innerHTML = `<div class="panel show-box"><div>
+        <p class="title">학생 접속 주소</p><p class="url">${esc(stuUrl)}</p>
+        <p class="hint">웨일북에서 이 주소를 열거나 QR을 찍게 해 주세요. 입장 코드는 <b style="font-size:22px">${esc(data.settings.code)}</b> 예요.</p></div>
+        <div id="qr"></div></div>
+      <div class="panel"><p class="title">상영하기</p>
+        <ol class="how">
+          <li>교실 TV에 연결된 컴퓨터의 <b>크롬</b>에서 이 화면을 열고 아래 단추를 눌러요.</li>
+          <li>상영 화면에서 <b>반 단체 사진</b>을 골라요. 사진은 그 컴퓨터 안에서만 쓰이고 어디에도 올라가지 않아요.</li>
+          <li><b>▶ 상영 시작</b>을 누르면 전체 화면으로 시작해요. 소리가 나오는지 미리 확인해 주세요.</li>
+          <li>상영 중 단추: <kbd>스페이스</kbd> 잠깐 멈춤 · <kbd>→</kbd> 다음 친구 · <kbd>←</kbd> 앞 친구 · <kbd>F</kbd> 전체 화면 · <kbd>M</kbd> 음악 끄고 켜기</li>
+        </ol>
+        <button class="btn green" id="open" style="font-size:22px;padding:14px 30px">🎬 상영 화면 열기</button></div>`;
+    $('#open').onclick = () => window.open('show.html', '_blank');
+    try { const q = qrcode(0, 'M'); q.addData(stuUrl); q.make(); $('#qr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch (e) { /* QR 없이도 괜찮아요 */ }
+  }
+
+  start();
+})();
+</script>
+</body>
+</html>

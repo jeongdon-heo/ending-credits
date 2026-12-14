@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>우리들의 엔딩크레딧 — 상영</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  html, body { height: 100%; overflow: hidden; background: #000; }
+  #holder { position: fixed; inset: 0; background: #000; }
+  body.hidecur, body.hidecur * { cursor: none !important; }
+  /* 자리 위 캐릭터 */
+  .seat .kid.up { transform: translateY(-34%) scale(1.08); filter: drop-shadow(0 0 18px #FFE58A) drop-shadow(0 0 6px #fff); }
+  .seat .kid.pop { animation: popin .5s cubic-bezier(.3,1.6,.5,1) both; }
+  @keyframes popin { from { transform: translateY(30%) scale(.4); opacity: 0; } }
+  .seat .tag.big { background: #FFD66B; }
+  /* TV 화면 */
+  .tv-idle { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
+  .tv-idle .t1 { font-family: 'Jua', sans-serif; font-size: 22px; color: #FFD66B; }
+  .tv-idle .t2 { font-family: 'Jua', sans-serif; font-size: 40px; line-height: 1.15; text-shadow: 0 0 14px rgba(255,214,107,.6); }
+  .tv-idle .stars { position: absolute; inset: 0; background-image: radial-gradient(1.5px 1.5px at 20% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 20%, #fff, transparent), radial-gradient(1.5px 1.5px at 85% 70%, #fff, transparent), radial-gradient(1px 1px at 35% 80%, #fff, transparent), radial-gradient(1px 1px at 55% 55%, #fff, transparent), radial-gradient(1.5px 1.5px at 10% 75%, #fff, transparent); animation: tw 3s ease-in-out infinite alternate; }
+  @keyframes tw { to { opacity: .35; } }
+  .tv-kid { position: absolute; inset: 0; display: grid; grid-template-columns: 150px 1fr; align-items: center; padding: 10px 16px 10px 8px; gap: 8px; }
+  .tv-kid .who svg { width: 150px; height: 200px; animation: wave 1.4s ease-in-out infinite; transform-origin: 50% 100%; }
+  @keyframes wave { 25% { transform: rotate(-3deg) translateY(-3px); } 75% { transform: rotate(3deg) translateY(-3px); } }
+  .tv-kid .nm { font-family: 'Jua', sans-serif; font-size: 22px; color: #FFD66B; margin-bottom: 6px; }
+  .tv-kid .ms { font-family: 'Jua', sans-serif; font-size: 17px; line-height: 1.42; word-break: keep-all; overflow-wrap: anywhere; min-height: 2em; }
+  .tv-kid .ms.small { font-size: 14px; }
+  .tv-kid .ms .rest { opacity: 0; }
+  .fadein { animation: fi .6s ease both; }
+  @keyframes fi { from { opacity: 0; transform: scale(.96); } }
+  /* 크레딧, 사진 */
+  #credits, #finale { position: absolute; inset: 0; z-index: 100; background: #000; color: #fff; opacity: 0; transition: opacity 1.6s; pointer-events: none; overflow: hidden; }
+  #credits.on, #finale.on { opacity: 1; }
+  #roll { position: absolute; left: 0; right: 0; top: 0; text-align: center; will-change: transform; }
+  #roll h2 { font-size: 64px; margin: 0; color: #FFD66B; }
+  #roll .cls { font-family: 'Jua', sans-serif; font-size: 40px; margin: 12px 0 0; }
+  #roll .sec { margin-top: 130px; }
+  #roll .role { font-size: 26px; color: #b9b9c6; letter-spacing: 6px; margin-bottom: 26px; font-family: 'Jua', sans-serif; }
+  #roll .val { font-family: 'Jua', sans-serif; font-size: 44px; }
+  #roll .cast { display: grid; grid-template-columns: repeat(2, 420px); justify-content: center; gap: 18px 60px; }
+  #roll .cast div { display: flex; align-items: center; gap: 18px; font-family: 'Jua', sans-serif; font-size: 40px; text-align: left; }
+  #roll .cast svg { width: 74px; height: 74px; flex: none; }
+  #roll .cast .n { color: #8f8fa3; font-size: 26px; width: 54px; text-align: right; }
+  #finale { display: grid; place-items: center; }
+  #finale .box { text-align: center; }
+  #finale img { max-width: 1240px; max-height: 640px; border: 14px solid #fff; border-bottom-width: 64px; border-radius: 6px; box-shadow: 0 20px 60px rgba(255,255,255,.15); transform: rotate(-1.5deg); }
+  #finale .cap { font-family: 'Jua', sans-serif; font-size: 56px; margin-top: 26px; color: #FFD66B; }
+  #finale .end { font-family: 'Jua', sans-serif; font-size: 30px; letter-spacing: 12px; color: #aaa; margin-top: 10px; }
+  #finale .faces { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 1300px; margin: 0 auto 20px; }
+  #finale .faces svg { width: 96px; height: 128px; animation: hop2 1.2s ease-in-out infinite; }
+  @keyframes hop2 { 50% { transform: translateY(-10px); } }
+  /* 시작 화면 */
+  #start { position: fixed; inset: 0; z-index: 50; background: rgba(20,16,14,.86); display: grid; place-items: center; }
+  #start .card { background: #FFF8EE; border-radius: 24px; padding: 30px 38px; width: min(720px, 92vw); color: var(--ink); }
+  #start h1 { margin: 0 0 6px; color: var(--pri); font-size: 34px; }
+  #start .row { display: flex; gap: 12px; align-items: center; margin: 14px 0; flex-wrap: wrap; }
+  #start .hint { color: var(--sub); line-height: 1.6; margin: 4px 0; }
+  #photoPrev { max-height: 90px; border-radius: 8px; display: none; }
+  #pause, #hint { position: fixed; z-index: 40; font-family: 'Jua', sans-serif; color: #fff; background: rgba(0,0,0,.6); border-radius: 14px; padding: 10px 20px; transition: opacity .6s; }
+  #pause { left: 50%; top: 40%; transform: translate(-50%, -50%); font-size: 40px; display: none; }
+  #hint { left: 50%; bottom: 18px; transform: translateX(-50%); font-size: 17px; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="holder"><div class="stage" id="stage">
+  <div class="world" id="world"></div>
+  <div id="credits"><div id="roll"></div></div>
+  <div id="finale"><div class="box" id="finBox"></div></div>
+</div></div>
+<div id="pause">⏸ 잠깐 멈춤 (스페이스를 누르면 이어서)</div>
+<div id="hint">스페이스: 멈춤 · → 다음 친구 · ← 앞 친구 · F: 전체 화면 · M: 음악</div>
+<div id="start"><div class="card" id="startCard">불러오는 중…</div></div>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+(function () {
+  const { $, $$, esc, api } = EC;
+  const ABORT = { abort: true };
+  let data = null, list = [], photoUrl = '', pos = -1, gen = 0, paused = false, running = false;
+  const world = $('#world');
+
+  /* ================= 배경 음악 (직접 만든 오르골 곡) ================= */
+  const Music = (function () {
+    let ctx, master, wet, timer, nextT = 0, step = 0, on = true;
+    const BPM = 80, BEAT = 60 / BPM;
+    const CH = [ // [베이스, 화음]
+      [48, [60, 64, 67]], [47, [59, 62, 67]], [45, [57, 60, 64]], [43, [55, 59, 64]],
+      [41, [53, 57, 60]], [40, [55, 60, 64]], [38, [53, 57, 62]], [43, [55, 59, 65]]];
+    const MEL = [[[79, 2], [76, 1], [79, 1]], [[77, 2], [74, 2]], [[76, 1], [72, 1], [76, 1], [81, 1]], [[79, 3], [71, 1]],
+      [[81, 2], [79, 1], [77, 1]], [[76, 2], [79, 1], [84, 1]], [[86, 1], [84, 1], [81, 1], [77, 1]], [[79, 3], [0, 1]]];
+    const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+    function box(t, m, vol, len) {
+      [[1, 1], [2, 0.28], [3.01, 0.08]].forEach(([mult, g]) => {
+        const o = ctx.createOscillator(), e = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = hz(m) * mult;
+        e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(vol * g, t + 0.006);
+        e.gain.exponentialRampToValueAtTime(0.0001, t + len / mult);
+        o.connect(e); e.connect(master); e.connect(wet); o.start(t); o.stop(t + len + 0.1);
+      });
+    }
+    function pad(t, notes, dur) {
+      notes.forEach((m) => {
+        const o = ctx.createOscillator(), e = ctx.createGain(), f = ctx.createBiquadFilter();
+        o.type = 'triangle'; o.frequency.value = hz(m - 12); f.type = 'lowpass'; f.frequency.value = 900;
+        e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.022, t + 0.9); e.gain.setValueAtTime(0.022, t + dur - 0.6); e.gain.linearRampToValueAtTime(0, t + dur + 0.2);
+        o.connect(f); f.connect(e); e.connect(master); o.start(t); o.stop(t + dur + 0.3);
+      });
+    }
+    function bass(t, m, dur) {
+      const o = ctx.createOscillator(), e = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = hz(m - 12);
+      e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.16, t + 0.03); e.gain.exponentialRampToValueAtTime(0.01, t + dur);
+      o.connect(e); e.connect(master); o.start(t); o.stop(t + dur + 0.05);
+    }
+    function bar(t, idx, withMel) {
+      const [b, tones] = CH[idx], barLen = BEAT * 4;
+      bass(t, b, barLen); pad(t, tones, barLen);
+      const arp = [tones[0], tones[1], tones[2], tones[0] + 12, tones[2], tones[1], tones[2] + 12, tones[1]];
+      arp.forEach((m, i) => box(t + i * BEAT / 2, m, 0.05, 1.4));
+      if (withMel) { let bt = 0; MEL[idx].forEach(([m, d]) => { if (m) box(t + bt * BEAT, m, 0.11, 2.2); bt += d; }); }
+    }
+    function tick() {
+      while (nextT < ctx.currentTime + 0.5) {
+        const loop = Math.floor(step / 8);
+        bar(nextT, step % 8, loop % 2 === 1 || loop > 2);
+        nextT += BEAT * 4; step++;
+      }
+    }
+    return {
+      start() {
+        if (ctx) return;
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        master = ctx.createGain(); master.gain.value = on ? 0.5 : 0; master.connect(ctx.destination);
+        const d = ctx.createDelay(); d.delayTime.value = 0.33; const fb = ctx.createGain(); fb.gain.value = 0.32;
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200;
+        wet = ctx.createGain(); wet.gain.value = 0.35; wet.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(master);
+        nextT = ctx.currentTime + 0.1; timer = setInterval(tick, 120); tick();
+      },
+      vol(v, sec) { if (!ctx) return; const g = master.gain; g.cancelScheduledValues(ctx.currentTime); g.setValueAtTime(g.value, ctx.currentTime); g.linearRampToValueAtTime(on ? v : 0, ctx.currentTime + (sec || 0.4)); this._v = v; },
+      duck(d) { this.vol(d ? 0.14 : 0.5, d ? 0.35 : 1.2); },
+      toggle() { on = !on; this.vol(this._v == null ? 0.5 : this._v, 0.3); return on; },
+      pause(p) { if (ctx) (p ? ctx.suspend() : ctx.resume()); },
+      fadeOut(sec) { this.vol(0, sec); }
+    };
+  })();
+
+  /* ================= 진행 도구 ================= */
+  async function wait(ms) {
+    const g = gen; let t = 0;
+    while (t < ms) { await EC.sleep(50); if (g !== gen) throw ABORT; if (!paused) t += 50; }
+  }
+  function check(g) { if (g !== gen) throw ABORT; }
+  const T = EC.TV;
+  function zoomTV(on) {
+    if (!on) { world.style.transform = ''; return; }
+    const S = 3.3, cx = T.x + T.w / 2, cy = T.y + T.h / 2;
+    world.style.transform = `translate(${800 - cx * S}px,${450 - cy * S}px) scale(${S})`;
+  }
+  function tvIdle(big) {
+    const cls = data.settings.className;
+    $('#tv').innerHTML = `<div class="tv-idle fadein"><div class="stars"></div><div><div class="t1">${esc(cls)}</div><div class="t2">우리들의<br>엔딩크레딧</div>${big ? '<div class="t1" style="font-size:14px;color:#cfd6ff;margin-top:8px">' + esc(data.settings.period || '') + '</div>' : ''}</div></div>`;
+  }
+  function kidEl(s) { return $(`.seat[data-seat="${s.seat}"]`); }
+
+  /* ================= 무대 만들기 ================= */
+  function buildRoom() {
+    world.innerHTML = EC.classroomSVG({ boardLeft: '고마웠어요 ♥', boardRight: data.settings.className });
+    const tv = document.createElement('div');
+    tv.className = 'tv-screen'; tv.id = 'tv';
+    tv.style.cssText = `left:${T.x}px;top:${T.y}px;width:${T.w}px;height:${T.h}px;z-index:5`;
+    world.appendChild(tv);
+    const bySeat = {};
+    data.students.forEach((s) => { if (s.time && s.seat && s.char) bySeat[s.seat] = s; });
+    EC.SEATS.forEach((id) => world.appendChild(EC.makeSeatEl(id, bySeat[id] ? bySeat[id].char : null)));
+    tvIdle(true);
+  }
+  function resetVisual() {
+    EC.stopSpeak(); Music.duck(false);
+    zoomTV(false);
+    $$('.seat .kid').forEach((k) => { k.classList.remove('up'); k.style.visibility = ''; });
+    $$('.seat .tag').forEach((t) => { t.textContent = ''; t.classList.remove('big'); });
+    $('#credits').classList.remove('on'); $('#finale').classList.remove('on');
+    $('#roll').style.transition = 'none'; $('#roll').style.transform = 'translateY(900px)';
+    tvIdle(false);
+  }
+
+  /* ================= 장면들 ================= */
+  async function intro() {
+    world.style.transition = 'none'; zoomTV(true); tvIdle(true);
+    $$('.seat .kid').forEach((k) => (k.style.visibility = 'hidden'));
+    await EC.sleep(60); world.style.transition = '';
+    await wait(4200);
+    zoomTV(false);
+    await wait(900);
+    const kids = $$('.seat .kid').filter((k) => k.innerHTML);
+    for (const k of kids) { k.style.visibility = ''; k.classList.remove('pop'); void k.offsetWidth; k.classList.add('pop'); await wait(110); }
+    $$('.seat .kid').forEach((k) => (k.style.visibility = ''));
+    await wait(2600);
+  }
+  async function turn(s) {
+    const g = gen, el = kidEl(s);
+    const kid = el && $('.kid', el), tag = el && $('.tag', el);
+    if (kid) { kid.classList.add('up'); tag.textContent = s.name; tag.classList.add('big'); }
+    await wait(1500);
+    const msg = (s.msg || '').trim();
+    $('#tv').innerHTML = `<div class="tv-kid fadein"><div class="who">${EC.charSVG(s.char, 'front')}</div>
+      <div><div class="nm">${s.no}번 ${esc(s.name)}</div><div class="ms ${msg.length > 48 ? 'small' : ''}" id="ms"><span class="said"></span><span class="rest">${esc(msg)}</span></div></div></div>`;
+    zoomTV(true);
+    await wait(1500);
+    // 말하면서 글자가 하나씩 나타나요
+    const said = $('#ms .said'), rest = $('#ms .rest');
+    let shown = 0;
+    const show = (n) => { n = Math.max(shown, Math.min(msg.length, n)); if (n === shown) return; shown = n; said.textContent = msg.slice(0, n); rest.textContent = msg.slice(n); };
+    const rate = +(s.voice && s.voice.rate) || 1;
+    const cps = 6.2 * rate; // 1초에 나타나는 글자 수(대략)
+    Music.duck(true);
+    let speaking = true;
+    const t0 = Date.now(); let pausedMs = 0, pStart = 0;
+    const typer = setInterval(() => {
+      if (paused) { if (!pStart) pStart = Date.now(); return; }
+      if (pStart) { pausedMs += Date.now() - pStart; pStart = 0; }
+      show(Math.floor(((Date.now() - t0 - pausedMs) / 1000) * cps));
+    }, 60);
+    const done = EC.speak(msg, s.voice, (i) => show(i)).then(() => { speaking = false; });
+    try {
+      while (speaking) { await EC.sleep(80); check(g); }
+    } finally { clearInterval(typer); }
+    show(msg.length);
+    Music.duck(false);
+    await wait(1700);
+    zoomTV(false);
+    await wait(1200);
+    if (kid) { kid.classList.remove('up'); tag.textContent = ''; tag.classList.remove('big'); }
+    tvIdle(false);
+    await wait(700);
+  }
+  async function credits() {
+    const st = data.settings;
+    const cast = data.students.map((s) => `<div><span class="n">${s.no}</span>${s.char ? EC.charSVG(s.char, 'front', { crop: 'head' }) : '<svg viewBox="0 0 10 10"></svg>'}${esc(s.name)}</div>`).join('');
+    $('#roll').innerHTML = `<div style="height:20px"></div><h2>우리들의 엔딩크레딧</h2><div class="cls">${esc(st.className)}</div>
+      <div class="sec"><div class="role">출 연</div><div class="cast">${cast}</div></div>
+      <div class="sec"><div class="role">자리 배치 · 캐릭터 디자인 · 목소리 연기</div><div class="val">${esc(st.className)} 모두</div></div>
+      ${st.teacherName ? `<div class="sec"><div class="role">담 임</div><div class="val">${esc(st.teacherName)}</div></div>` : ''}
+      <div class="sec"><div class="role">함께한 날들</div><div class="val">${esc(st.period)}</div></div>
+      <div class="sec"><div class="val" style="font-size:36px;color:#cfcfe0">1년 동안 함께해 줘서 고마워요</div></div><div style="height:80px"></div>`;
+    const roll = $('#roll');
+    roll.style.transition = 'none'; roll.style.transform = 'translateY(900px)';
+    $('#credits').classList.add('on');
+    Music.vol(0.6, 2);
+    await wait(1700);
+    const H = roll.offsetHeight, dist = 900 + H, speed = 75; // 1초에 75px
+    const dur = dist / speed * 1000;
+    // 멈춤을 지원하려고 직접 움직여요
+    const g = gen; let t = 0, last = performance.now();
+    await new Promise((res, rej) => {
+      function f(now) {
+        if (g !== gen) return rej(ABORT);
+        if (!paused) t += now - last; last = now;
+        roll.style.transform = `translateY(${900 - (t / dur) * dist}px)`;
+        if (t >= dur) return res();
+        requestAnimationFrame(f);
+      }
+      requestAnimationFrame(f);
+    });
+  }
+  async function finale() {
+    const st = data.settings;
+    const kids = data.students.filter((s) => s.char).map((s, i) => `<span style="animation-delay:${(i % 6) * 0.15}s;display:inline-block">${EC.charSVG(Object.assign({}, s.char, { eyes: 'happy', mouth: 'grin' }), 'front')}</span>`).join('');
+    $('#finBox').innerHTML = photoUrl
+      ? `<img src="${photoUrl}" alt="우리 반 단체 사진"><div class="cap">고마웠어, ${esc(st.className)}!</div><div class="end">THE END</div>`
+      : `<div class="faces">${kids}</div><div class="cap">고마웠어, ${esc(st.className)}!</div><div class="end">THE END</div>`;
+    $$('#finBox .faces span').forEach((sp) => { const sv = $('svg', sp); if (sv) sv.style.animationDelay = sp.style.animationDelay; });
+    $('#finale').classList.add('on');
+    await wait(14000);
+    Music.fadeOut(8);
+  }
+
+  async function run(from) {
+    gen++; const g = gen; running = true;
+    resetVisual();
+    pos = from;
+    try {
+      if (pos < 0) { await intro(); pos = 0; }
+      while (pos < list.length) { await turn(list[pos]); pos++; }
+      if (pos === list.length) { await credits(); pos++; }
+      await finale();
+    } catch (e) { if (e !== ABORT) console.error(e); }
+    if (g === gen) running = false;
+  }
+
+  /* ================= 조작 ================= */
+  function setPause(p) {
+    paused = p; Music.pause(p);
+    if ('speechSynthesis' in window) p ? speechSynthesis.pause() : speechSynthesis.resume();
+    $('#pause').style.display = p ? 'block' : 'none';
+  }
+  function jump(d) {
+    if (paused) setPause(false);
+    let np = pos + d;
+    np = Math.max(0, Math.min(list.length + 1, np));
+    run(np);
+  }
+  let hintT;
+  function hint() { $('#hint').style.opacity = 1; document.body.classList.remove('hidecur'); clearTimeout(hintT); hintT = setTimeout(() => { $('#hint').style.opacity = 0; document.body.classList.add('hidecur'); }, 3000); }
+  document.addEventListener('mousemove', () => { if (running) hint(); });
+  document.addEventListener('keydown', (e) => {
+    if (!$('#start').classList.contains('hidden')) return;
+    if (e.code === 'Space') { e.preventDefault(); setPause(!paused); }
+    else if (e.key === 'ArrowRight') jump(1);
+    else if (e.key === 'ArrowLeft') jump(-1);
+    else if (e.key === 'f' || e.key === 'F' || e.key === 'ㄹ') toggleFull();
+    else if (e.key === 'm' || e.key === 'M' || e.key === 'ㅡ') { const on = Music.toggle(); $('#hint').textContent = on ? '🎵 음악 켬' : '🔇 음악 끔'; hint(); setTimeout(() => ($('#hint').textContent = '스페이스: 멈춤 · → 다음 친구 · ← 앞 친구 · F: 전체 화면 · M: 음악'), 1500); }
+  });
+  function toggleFull() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
+
+  /* ================= 시작 화면 ================= */
+  async function boot() {
+    let pw = sessionStorage.getItem('ec_pw') || '';
+    let r = pw ? await api('tAll', { pw }) : { ok: false };
+    if (!r.ok) {
+      $('#startCard').innerHTML = `<h1>🎬 상영 화면</h1><p class="hint">선생님 비밀번호를 넣어 주세요.${EC.isDemo ? ' (체험 모드: 선생님 화면에서 정한 비밀번호)' : ''}</p>
+        <div class="row"><input type="password" id="pw" style="max-width:300px"><button class="btn" id="go">확인</button></div><p class="hint" id="err" style="color:var(--warn)"></p>`;
+      const tryPw = async () => { const x = await api('tAll', { pw: $('#pw').value }); if (!x.ok) return ($('#err').textContent = EC.errText(x)); sessionStorage.setItem('ec_pw', $('#pw').value); data = x; ready(); };
+      $('#go').onclick = tryPw; $('#pw').onkeydown = (e) => { if (e.key === 'Enter') tryPw(); };
+      return;
+    }
+    data = r; ready();
+  }
+  async function ready() {
+    list = data.students.filter((s) => s.time && s.char && !s.exclude).sort((a, b) => a.no - b.no);
+    buildRoom();
+    EC.fitStage($('#stage'), $('#holder'));
+    const vs = await EC.voicesReady();
+    const mins = Math.round((list.length * 13 + 60) / 60);
+    $('#startCard').innerHTML = `<h1>🎬 우리들의 엔딩크레딧</h1>
+      <p class="hint">${esc(data.settings.className)} · TV에 나올 친구 <b>${list.length}명</b> · 약 ${mins}분</p>
+      <p class="hint">한국어 목소리: ${vs.length ? vs.length + '개 찾음' : '<b style="color:var(--warn)">못 찾았어요 — 크롬에서 열었는지 확인해 주세요</b>'}</p>
+      <div class="row"><label class="btn ghost small" style="cursor:pointer">📷 반 단체 사진 고르기<input type="file" id="photo" accept="image/*" hidden></label><img id="photoPrev" alt=""><span class="hint" id="photoName">사진은 이 컴퓨터 안에서만 쓰여요.</span></div>
+      <div class="row"><button class="btn ghost small" id="test">🔊 소리 시험</button><span class="hint">음악과 목소리가 들리는지 확인해요.</span></div>
+      <div class="row" style="margin-top:22px"><button class="btn green" id="go" style="font-size:24px;padding:14px 36px">▶ 상영 시작</button></div>
+      <p class="hint" style="font-size:14px">상영 중: 스페이스 멈춤 · → 다음 친구 · ← 앞 친구 · F 전체 화면 · M 음악 끄고 켜기</p>`;
+    $('#photo').onchange = (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      if (photoUrl) URL.revokeObjectURL(photoUrl);
+      photoUrl = URL.createObjectURL(f);
+      const im = $('#photoPrev'); im.src = photoUrl; im.style.display = 'block'; $('#photoName').textContent = f.name;
+    };
+    $('#test').onclick = () => { Music.start(); Music.vol(0.5); EC.speak('안녕하세요! 소리가 잘 들리나요?', EC.DEFAULT_VOICE); };
+    $('#go').onclick = () => {
+      $('#start').classList.add('hidden');
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      Music.start(); Music.vol(0.5, 1);
+      setTimeout(() => { hint(); run(-1); }, 600);
+    };
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
