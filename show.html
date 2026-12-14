@@ -157,15 +157,23 @@
     const S = 3.3, cx = T.x + T.w / 2, cy = T.y + T.h / 2;
     world.style.transform = `translate(${800 - cx * S}px,${450 - cy * S}px) scale(${S})`;
   }
+  /** 제목이 길면 가운데쯤의 띄어쓰기에서 줄을 바꿔요 */
+  function titleHtml(t) {
+    if (t.length <= 7 || t.indexOf(' ') < 0) return esc(t);
+    const sp = []; for (let i = 0; i < t.length; i++) if (t[i] === ' ') sp.push(i);
+    const at = sp.reduce((b, i) => (Math.abs(i - t.length / 2) < Math.abs(b - t.length / 2) ? i : b), sp[0]);
+    return esc(t.slice(0, at)) + '<br>' + esc(t.slice(at + 1));
+  }
   function tvIdle(big) {
-    const cls = data.settings.className;
-    $('#tv').innerHTML = `<div class="tv-idle fadein"><div class="stars"></div><div><div class="t1">${esc(cls)}</div><div class="t2">우리들의<br>엔딩크레딧</div>${big ? '<div class="t1" style="font-size:14px;color:#cfd6ff;margin-top:8px">' + esc(data.settings.period || '') + '</div>' : ''}</div></div>`;
+    const cls = EC.classOf(data.settings);
+    $('#tv').innerHTML = `<div class="tv-idle fadein"><div class="stars"></div><div><div class="t1">${esc(cls)}</div><div class="t2" style="font-size:${EC.titleOf(data.settings).length > 14 ? 30 : 40}px">${titleHtml(EC.titleOf(data.settings))}</div>${big ? '<div class="t1" style="font-size:14px;color:#cfd6ff;margin-top:8px">' + esc(data.settings.period || '') + '</div>' : ''}</div></div>`;
   }
   function kidEl(s) { return $(`.seat[data-seat="${s.seat}"]`); }
 
   /* ================= 무대 만들기 ================= */
   function buildRoom() {
-    world.innerHTML = EC.classroomSVG({ boardLeft: '고마웠어요 ♥', boardRight: data.settings.className });
+    EC.setLayout(data.settings.layout);
+    world.innerHTML = EC.classroomSVG({ boardLeft: '고마웠어요 ♥', boardRight: EC.classOf(data.settings) });
     const tv = document.createElement('div');
     tv.className = 'tv-screen'; tv.id = 'tv';
     tv.style.cssText = `left:${T.x}px;top:${T.y}px;width:${T.w}px;height:${T.h}px;z-index:5`;
@@ -238,9 +246,9 @@
   async function credits() {
     const st = data.settings;
     const cast = data.students.map((s) => `<div><span class="n">${s.no}</span>${s.char ? EC.charSVG(s.char, 'front', { crop: 'head' }) : '<svg viewBox="0 0 10 10"></svg>'}${esc(s.name)}</div>`).join('');
-    $('#roll').innerHTML = `<div style="height:20px"></div><h2>우리들의 엔딩크레딧</h2><div class="cls">${esc(st.className)}</div>
+    $('#roll').innerHTML = `<div style="height:20px"></div><h2>${esc(EC.titleOf(st))}</h2><div class="cls">${esc(EC.classOf(st))}</div>
       <div class="sec"><div class="role">출 연</div><div class="cast">${cast}</div></div>
-      <div class="sec"><div class="role">자리 배치 · 캐릭터 디자인 · 목소리 연기</div><div class="val">${esc(st.className)} 모두</div></div>
+      <div class="sec"><div class="role">자리 배치 · 캐릭터 디자인 · 목소리 연기</div><div class="val">${esc(EC.classOf(st))} 모두</div></div>
       ${st.teacherName ? `<div class="sec"><div class="role">담 임</div><div class="val">${esc(st.teacherName)}</div></div>` : ''}
       <div class="sec"><div class="role">함께한 날들</div><div class="val">${esc(st.period)}</div></div>
       <div class="sec"><div class="val" style="font-size:36px;color:#cfcfe0">1년 동안 함께해 줘서 고마워요</div></div><div style="height:80px"></div>`;
@@ -268,8 +276,8 @@
     const st = data.settings;
     const kids = data.students.filter((s) => s.char).map((s, i) => `<span style="animation-delay:${(i % 6) * 0.15}s;display:inline-block">${EC.charSVG(Object.assign({}, s.char, { eyes: 'happy', mouth: 'grin' }), 'front')}</span>`).join('');
     $('#finBox').innerHTML = photoUrl
-      ? `<img src="${photoUrl}" alt="우리 반 단체 사진"><div class="cap">고마웠어, ${esc(st.className)}!</div><div class="end">THE END</div>`
-      : `<div class="faces">${kids}</div><div class="cap">고마웠어, ${esc(st.className)}!</div><div class="end">THE END</div>`;
+      ? `<img src="${photoUrl}" alt="우리 반 단체 사진"><div class="cap">${esc(EC.endingOf(st))}</div><div class="end">THE END</div>`
+      : `<div class="faces">${kids}</div><div class="cap">${esc(EC.endingOf(st))}</div><div class="end">THE END</div>`;
     $$('#finBox .faces span').forEach((sp) => { const sv = $('svg', sp); if (sv) sv.style.animationDelay = sp.style.animationDelay; });
     $('#finale').classList.add('on');
     await wait(14000);
@@ -316,12 +324,14 @@
 
   /* ================= 시작 화면 ================= */
   async function boot() {
-    let pw = sessionStorage.getItem('ec_pw') || '';
+    if (!EC.hasBackend) { $('#startCard').innerHTML = '<h1>🎬 상영 화면</h1><p class="hint">선생님 화면의 「🎬 학생 주소·상영」 탭에서 상영 화면을 열어 주세요.</p><p><a class="btn" href="teacher.html">선생님 화면으로</a></p>'; return; }
+    const PWKEY = 'ec_pw_' + EC.apiKey;
+    let pw = sessionStorage.getItem(PWKEY) || '';
     let r = pw ? await api('tAll', { pw }) : { ok: false };
     if (!r.ok) {
       $('#startCard').innerHTML = `<h1>🎬 상영 화면</h1><p class="hint">선생님 비밀번호를 넣어 주세요.${EC.isDemo ? ' (체험 모드: 선생님 화면에서 정한 비밀번호)' : ''}</p>
         <div class="row"><input type="password" id="pw" style="max-width:300px"><button class="btn" id="go">확인</button></div><p class="hint" id="err" style="color:var(--warn)"></p>`;
-      const tryPw = async () => { const x = await api('tAll', { pw: $('#pw').value }); if (!x.ok) return ($('#err').textContent = EC.errText(x)); sessionStorage.setItem('ec_pw', $('#pw').value); data = x; ready(); };
+      const tryPw = async () => { const x = await api('tAll', { pw: $('#pw').value }); if (!x.ok) return ($('#err').textContent = EC.errText(x)); sessionStorage.setItem(PWKEY, $('#pw').value); data = x; ready(); };
       $('#go').onclick = tryPw; $('#pw').onkeydown = (e) => { if (e.key === 'Enter') tryPw(); };
       return;
     }
@@ -333,8 +343,9 @@
     EC.fitStage($('#stage'), $('#holder'));
     const vs = await EC.voicesReady();
     const mins = Math.round((list.length * 13 + 60) / 60);
-    $('#startCard').innerHTML = `<h1>🎬 우리들의 엔딩크레딧</h1>
-      <p class="hint">${esc(data.settings.className)} · TV에 나올 친구 <b>${list.length}명</b> · 약 ${mins}분</p>
+    document.title = EC.titleOf(data.settings) + ' — 상영';
+    $('#startCard').innerHTML = `<h1>🎬 ${esc(EC.titleOf(data.settings))}</h1>
+      <p class="hint">${esc(EC.classOf(data.settings))} · TV에 나올 친구 <b>${list.length}명</b> · 약 ${mins}분</p>
       <p class="hint">한국어 목소리: ${vs.length ? vs.length + '개 찾음' : '<b style="color:var(--warn)">못 찾았어요 — 크롬에서 열었는지 확인해 주세요</b>'}</p>
       <div class="row"><label class="btn ghost small" style="cursor:pointer">📷 반 단체 사진 고르기<input type="file" id="photo" accept="image/*" hidden></label><img id="photoPrev" alt=""><span class="hint" id="photoName">사진은 이 컴퓨터 안에서만 쓰여요.</span></div>
       <div class="row"><button class="btn ghost small" id="test">🔊 소리 시험</button><span class="hint">음악과 목소리가 들리는지 확인해요.</span></div>

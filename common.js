@@ -212,23 +212,44 @@
     return s + '</svg>';
   };
 
-  /* ---------- 교실 자리 ----------
-     줄(col) 1~5: 교실 앞을 보고 왼쪽부터. 자리(row) 1~5: 앞에서부터.
-     5번째 줄은 맨 앞자리가 없어서 2~5번째 자리만 있어요. 모두 24자리. */
-  EC.SEATS = [];
-  for (let col = 1; col <= 5; col++) for (let row = 1; row <= 5; row++) if (!(col === 5 && row === 1)) EC.SEATS.push(col + '-' + row);
+  /* ---------- 교실 자리 배치 ----------
+     자리 이름은 '줄-자리' (예: '3-2'). 줄(col)은 교실 앞을 보고 왼쪽부터, 자리(row)는 앞에서부터 세요.
+     배치(layout) = { cols: 줄 수, rows: 줄마다 자리 수, pair: 짝끼리 붙이기, off: ['5-1', …] 비워 둘 자리 } */
+  EC.DEFAULT_LAYOUT = { cols: 6, rows: 4, pair: true, off: [] };
+  EC.parseLayout = function (x) {
+    let o = x;
+    if (typeof x === 'string') { try { o = JSON.parse(x); } catch (e) { o = null; } }
+    o = o && typeof o === 'object' ? o : EC.DEFAULT_LAYOUT;
+    const cols = Math.max(1, Math.min(8, Math.round(+o.cols) || EC.DEFAULT_LAYOUT.cols));
+    const rows = Math.max(1, Math.min(7, Math.round(+o.rows) || EC.DEFAULT_LAYOUT.rows));
+    const off = (Array.isArray(o.off) ? o.off : []).filter((id) => { const [c, r] = String(id).split('-').map(Number); return c >= 1 && c <= cols && r >= 1 && r <= rows; });
+    return { cols, rows, pair: !!o.pair, off: Array.from(new Set(off)) };
+  };
+  EC.seatsOf = function (L) {
+    const a = [];
+    for (let c = 1; c <= L.cols; c++) for (let r = 1; r <= L.rows; r++) if (!L.off.includes(c + '-' + r)) a.push(c + '-' + r);
+    return a;
+  };
+  EC.setLayout = function (x) { EC.layout = EC.parseLayout(x); EC.SEATS = EC.seatsOf(EC.layout); return EC.layout; };
+  EC.setLayout(EC.DEFAULT_LAYOUT);
+  const ORD = ['', '첫째', '둘째', '셋째', '넷째', '다섯째', '여섯째', '일곱째'];
   EC.seatLabel = function (id) {
     if (!id) return '자리 없음';
-    const [col, row] = id.split('-').map(Number);
-    const n = col === 5 ? row - 1 : row;
-    return `${col}줄 ${['', '첫째', '둘째', '셋째', '넷째', '다섯째'][n]} 자리`;
+    const col = +id.split('-')[0];
+    const inCol = EC.SEATS.filter((s) => +s.split('-')[0] === col).sort((a, b) => a.split('-')[1] - b.split('-')[1]);
+    const n = inCol.indexOf(id) + 1;
+    return n ? `${col}줄 ${ORD[n]} 자리` : '없어진 자리';
   };
-  const ROW_Y = [0, 520, 598, 686, 786, 892];
   EC.seatGeom = function (id) {
-    const [col, row] = id.split('-').map(Number);
-    const y = ROW_Y[row];
+    const L = EC.layout, [col, row] = id.split('-').map(Number);
+    const t = L.rows > 1 ? (row - 1) / (L.rows - 1) : 0.6;
+    const y = 515 + 375 * (0.75 * t + 0.25 * t * t);
     const w = 1140 + (y - 430) * 2.26;
-    return { col, row, x: 800 + (col - 3) * w * 0.165, y, s: (w / 2200) * 0.74 };
+    const unit = (c) => (c - 1) + (L.pair ? Math.floor((c - 1) / 2) * 0.6 : 0);
+    const U = unit(L.cols);
+    const k = U > 0 ? Math.min(0.165, 1380 / (2180 * U)) : 0.165;
+    const fit = Math.pow(Math.min(1, k / 0.155), 0.7) * Math.min(1, 5 / L.rows);
+    return { col, row, x: 800 + (unit(col) - U / 2) * w * k, y, s: (w / 2200) * 0.74 * fit };
   };
 
   /* ---------- 교실 그림 (1600×900) ---------- */
@@ -246,7 +267,9 @@
     let planks = '';
     for (let i = -6; i <= 6; i++) planks += `<line x1="${800 + i * 95}" y1="430" x2="${800 + i * 200}" y2="900" stroke="#C49A6C" stroke-width="2"/>`;
     [470, 525, 595, 690, 800].forEach((y) => { planks += `<line x1="0" y1="${y}" x2="1600" y2="${y}" stroke="#C9A174" stroke-width="1.5" opacity=".55"/>`; });
-    const T = EC.TV;
+    const T = EC.TV, L = EC.layout;
+    // 선생님 책상: 맨 앞 구석 자리가 비어 있으면 그곳에, 아니면 왼쪽 구석에 작게
+    const deskT = L.off.includes(L.cols + '-1') ? 'translate(1190,436)' : L.off.includes('1-1') ? 'translate(250,436)' : 'translate(236,452) scale(.55)';
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" class="room-svg">
   <defs>
     <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9CD3F5"/><stop offset="1" stop-color="#DDF1FC"/></linearGradient>
@@ -271,7 +294,7 @@
   <text x="1154" y="240" class="chalk" text-anchor="middle">${EC.esc(o.boardRight || '')}</text>
   <rect x="${T.x - 12}" y="${T.y - 12}" width="${T.w + 24}" height="${T.h + 24}" rx="12" fill="#1C1F26"/>
   <rect x="${T.x + T.w / 2 - 60}" y="${T.y + T.h + 12}" width="120" height="10" rx="4" fill="#30343D"/>
-  <g transform="translate(1190,436)"><polygon points="0,0 150,0 170,40 -12,40" fill="#B98A5C" stroke="#8C6440" stroke-width="3"/><rect x="-12" y="40" width="182" height="50" fill="#A77A4E" stroke="#8C6440" stroke-width="3"/><rect x="20" y="-18" width="44" height="18" rx="3" fill="#E5484D"/><rect x="90" y="-26" width="40" height="26" rx="3" fill="#fff" stroke="#999" stroke-width="2"/></g>
+  <g transform="${deskT}"><polygon points="0,0 150,0 170,40 -12,40" fill="#B98A5C" stroke="#8C6440" stroke-width="3"/><rect x="-12" y="40" width="182" height="50" fill="#A77A4E" stroke="#8C6440" stroke-width="3"/><rect x="20" y="-18" width="44" height="18" rx="3" fill="#E5484D"/><rect x="90" y="-26" width="40" height="26" rx="3" fill="#fff" stroke="#999" stroke-width="2"/></g>
 </svg>`;
   };
   /** 책상(뒤에서 본 모습), 의자 등받이 */
@@ -372,38 +395,70 @@
   };
   EC.stopSpeak = function () { if ('speechSynthesis' in window) speechSynthesis.cancel(); clearTimeout(speakTimer); };
 
-  /* ---------- 저장소 연결 (구글 Apps Script 또는 체험 모드) ---------- */
-  const API_URL = (window.EC_CONFIG && window.EC_CONFIG.API_URL) || '';
-  EC.isDemo = !API_URL || /[?&]demo/.test(location.search);
+  /* ---------- 저장소 연결 ----------
+     선생님마다 자기 구글 시트(Apps Script 웹 앱)에 연결해요.
+     연결 정보(k)는 주소 뒤 ?k=… 로 전해지고, 이 기기에 기억돼요. k='demo' 이면 체험 모드. */
+  EC.idFromUrl = function (u) {
+    u = String(u || '').trim();
+    const m = u.match(/\/macros\/s\/([\w-]{20,})\/(exec|dev)/);
+    if (m) return m[1];
+    if (/^[\w-]{20,}$/.test(u)) return u;
+    return '';
+  };
+  (function resolveApi() {
+    const q = new URLSearchParams(location.search);
+    let k = q.get('k') || (q.has('demo') ? 'demo' : '');
+    if (k && (k === 'demo' || EC.idFromUrl(k))) localStorage.setItem('ec_api', k === 'demo' ? 'demo' : EC.idFromUrl(k));
+    k = localStorage.getItem('ec_api') || EC.idFromUrl((window.EC_CONFIG && window.EC_CONFIG.API_URL) || '');
+    EC.apiKey = k || '';
+    EC.isDemo = k === 'demo';
+    EC.hasBackend = !!k;
+    EC.API_URL = k && k !== 'demo' ? 'https://script.google.com/macros/s/' + k + '/exec' : '';
+  })();
+  EC.setApiKey = function (k) { if (k) localStorage.setItem('ec_api', k); else localStorage.removeItem('ec_api'); };
+  /** 같은 연결 정보를 담은 다른 화면 주소 (예: 학생 주소) */
+  EC.linkTo = function (page) {
+    const u = new URL(page, location.href);
+    u.search = ''; u.hash = '';
+    if (EC.apiKey) u.searchParams.set('k', EC.apiKey);
+    return u.href;
+  };
   EC.api = async function (fn, args) {
     if (EC.isDemo) return demoApi(fn, args || {});
+    if (!EC.API_URL) return { ok: false, err: 'no_backend' };
     let lastErr;
     for (let t = 0; t < 3; t++) {
       try {
-        const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ fn }, args || {})) });
+        const r = await fetch(EC.API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ fn }, args || {})) });
         return await r.json();
       } catch (e) { lastErr = e; await EC.sleep(800 * (t + 1)); }
     }
     return { ok: false, err: 'network', detail: String(lastErr) };
   };
   EC.errText = function (r) {
-    const m = { network: '인터넷 연결이 잠깐 안 돼요. 다시 눌러 주세요.', code: '입장 코드가 맞지 않아요.', seat_taken: '그 자리는 방금 다른 친구가 골랐어요. 다른 자리를 골라 주세요.', pw: '비밀번호가 맞지 않아요.', no_student: '명단에 없는 번호예요.', bad_seat: '자리를 다시 골라 주세요.' };
-    return m[r && r.err] || '문제가 생겼어요. 다시 해 볼까요? (' + ((r && r.err) || '?') + ')';
+    const m = { network: '인터넷 연결이 잠깐 안 돼요. 다시 눌러 주세요. (구글 시트 연결이 잘못됐을 수도 있어요)', code: '입장 코드가 맞지 않아요.', seat_taken: '그 자리는 방금 다른 친구가 골랐어요. 다른 자리를 골라 주세요.', pw: '비밀번호가 맞지 않아요.', no_student: '명단에 없는 번호예요.', bad_seat: '자리를 다시 골라 주세요.', no_backend: '선생님이 알려 주신 주소로 들어와 주세요.' };
+    return m[r && r.err] || '문제가 생겼어요. 다시 해 볼까요? (' + ((r && (r.detail || r.err)) || '?') + ')';
   };
 
+  /* ---------- 설정 도우미 ---------- */
+  EC.SET_KEYS = ['className', 'teacherName', 'period', 'code', 'title', 'ending', 'layout'];
+  EC.schoolYear = function () { const d = new Date(); return d.getMonth() >= 2 ? d.getFullYear() : d.getFullYear() - 1; };
+  EC.titleOf = (S) => (S && S.title) || '우리들의 엔딩크레딧';
+  EC.classOf = (S) => (S && S.className) || '우리 반';
+  EC.endingOf = (S) => (S && S.ending) || '고마웠어, ' + EC.classOf(S) + '!';
+
   /* ----- 체험 모드: 이 브라우저 안에만 가짜 자료를 저장해요 ----- */
-  const DEMO_KEY = 'ec_demo_db_v1';
+  const DEMO_KEY = 'ec_demo_db_v2';
   const DEMO_NAMES = ['김하나', '이두리', '박세나', '최네오', '정다솜', '강여울', '조나래', '윤마루', '장보라', '임하늘', '한가람', '오누리', '서다온', '신바다', '권새봄', '황라온', '안도담', '송해솔', '전아라', '홍우주', '고은별', '문한결', '양초롱', '배시원'];
-  const DEMO_MSGS = ['1년 동안 같이 놀아줘서 고마워! 5학년 때도 친하게 지내자!', '선생님, 재미있게 가르쳐 주셔서 감사합니다!', '체육 시간이 제일 재미있었어. 다들 안녕!', '우리 반 최고! 잊지 않을게.', '현장체험학습 갔던 날이 생각나. 모두 고마워!', '내년에도 같은 반이 되면 좋겠다~', '친구들아 사랑해! 방학 잘 보내!', '처음엔 어색했는데 지금은 다 친구가 됐어. 고마워!'];
+  const DEMO_MSGS = ['1년 동안 같이 놀아줘서 고마워! 다음 학년에도 친하게 지내자!', '선생님, 재미있게 가르쳐 주셔서 감사합니다!', '체육 시간이 제일 재미있었어. 다들 안녕!', '우리 반 최고! 잊지 않을게.', '현장체험학습 갔던 날이 생각나. 모두 고마워!', '내년에도 같은 반이 되면 좋겠다~', '친구들아 사랑해! 방학 잘 보내!', '처음엔 어색했는데 지금은 다 친구가 됐어. 고마워!'];
   function demoLoad() {
     try { const d = JSON.parse(localStorage.getItem(DEMO_KEY)); if (d && d.students) return d; } catch (e) { /* 처음 */ }
-    const seats = EC.SEATS.slice();
-    const d = { settings: { className: '4학년 2반', teacherName: '담임 선생님', period: '2026. 3. 2. ~ 2026. 12. 31.', code: '1234', pw: '' }, students: [] };
+    const L = EC.parseLayout(EC.DEFAULT_LAYOUT), seats = EC.seatsOf(L);
+    const d = { settings: { className: '체험반', teacherName: '담임 선생님', period: EC.schoolYear() + '학년도', code: '1234', pw: '', title: '', ending: '', layout: JSON.stringify(L) }, students: [] };
     DEMO_NAMES.forEach((name, i) => {
       const filled = i < 21;
-      d.students.push({ no: i + 1, name, seat: filled ? seats[(i * 7) % 24] : '', char: filled ? EC.randomChar() : null, msg: filled ? DEMO_MSGS[i % DEMO_MSGS.length] : '', voice: filled ? { v: i % 2, pitch: EC.VOICE_PRESETS[i % 6].pitch, rate: EC.VOICE_PRESETS[i % 6].rate, preset: EC.VOICE_PRESETS[i % 6].key } : null, time: filled ? Date.now() - i * 60000 : 0, exclude: false });
+      d.students.push({ no: i + 1, name, seat: filled ? seats[(i * 7) % seats.length] : '', char: filled ? EC.randomChar() : null, msg: filled ? DEMO_MSGS[i % DEMO_MSGS.length] : '', voice: filled ? { v: i % 2, pitch: EC.VOICE_PRESETS[i % 6].pitch, rate: EC.VOICE_PRESETS[i % 6].rate, preset: EC.VOICE_PRESETS[i % 6].key } : null, time: filled ? Date.now() - i * 60000 : 0, exclude: false });
     });
-    // (i*7)%24 는 24개 자리를 겹치지 않게 골라 줘요.
     demoSave(d);
     return d;
   }
@@ -415,21 +470,22 @@
     const pub = (s) => ({ no: s.no, name: s.name, seat: s.seat, char: s.char, submitted: !!s.time });
     const auth = () => (S.pw && a.pw === S.pw);
     const find = (no) => d.students.find((s) => s.no === +no);
+    const publicSet = () => { const o = {}; EC.SET_KEYS.forEach((k) => (o[k] = S[k] || '')); return o; };
     switch (fn) {
-      case 'roster': if (String(a.code).trim() !== S.code) return { ok: false, err: 'code' }; return { ok: true, className: S.className, students: d.students.map(pub) };
+      case 'roster': if (String(a.code).trim() !== S.code) return { ok: false, err: 'code' }; return { ok: true, className: S.className, title: S.title, layout: S.layout, students: d.students.map(pub) };
       case 'mine': { if (String(a.code).trim() !== S.code) return { ok: false, err: 'code' }; const s = find(a.no); if (!s) return { ok: false, err: 'no_student' }; return { ok: true, student: s }; }
       case 'submit': {
         if (String(a.code).trim() !== S.code) return { ok: false, err: 'code' };
         const s = find(a.no); if (!s) return { ok: false, err: 'no_student' };
-        if (!EC.SEATS.includes(a.seat)) return { ok: false, err: 'bad_seat' };
+        if (!EC.seatsOf(EC.parseLayout(S.layout)).includes(a.seat)) return { ok: false, err: 'bad_seat' };
         if (d.students.some((o) => o.no !== s.no && o.seat === a.seat)) return { ok: false, err: 'seat_taken' };
         Object.assign(s, { seat: a.seat, char: a.char, msg: String(a.msg || '').slice(0, 100), voice: a.voice, time: Date.now() });
         demoSave(d); return { ok: true };
       }
       case 'tStatus': return { ok: true, hasPw: !!S.pw };
       case 'tSetPw': if (S.pw) return { ok: false, err: 'pw' }; S.pw = a.pw; demoSave(d); return { ok: true };
-      case 'tAll': if (!auth()) return { ok: false, err: 'pw' }; return { ok: true, settings: { className: S.className, teacherName: S.teacherName, period: S.period, code: S.code }, students: d.students };
-      case 'tSettings': if (!auth()) return { ok: false, err: 'pw' }; ['className', 'teacherName', 'period', 'code'].forEach((k) => { if (a.settings[k] != null) S[k] = String(a.settings[k]); }); demoSave(d); return { ok: true };
+      case 'tAll': if (!auth()) return { ok: false, err: 'pw' }; return { ok: true, settings: publicSet(), students: d.students };
+      case 'tSettings': if (!auth()) return { ok: false, err: 'pw' }; EC.SET_KEYS.forEach((k) => { if (a.settings[k] != null) S[k] = typeof a.settings[k] === 'string' ? a.settings[k] : JSON.stringify(a.settings[k]); }); demoSave(d); return { ok: true };
       case 'tRoster': {
         if (!auth()) return { ok: false, err: 'pw' };
         const names = a.names.map((n) => String(n).trim()).filter(Boolean);
@@ -446,6 +502,11 @@
         demoSave(d); return { ok: true };
       }
       case 'tChangePw': if (!auth()) return { ok: false, err: 'pw' }; S.pw = a.newPw; demoSave(d); return { ok: true };
+      case 'tNewYear': {
+        if (!auth()) return { ok: false, err: 'pw' };
+        d.students = []; S.code = String(1000 + Math.floor(Math.random() * 9000)); S.period = EC.schoolYear() + '학년도';
+        demoSave(d); return { ok: true, code: S.code, archived: '체험 모드라 보관하지 않았어요' };
+      }
     }
     return { ok: false, err: 'fn' };
   }

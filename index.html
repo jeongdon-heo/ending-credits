@@ -77,7 +77,7 @@
 </head>
 <body>
 <header>
-  <h1>🎬 우리들의 엔딩크레딧</h1>
+  <h1 id="appTitle">🎬 우리들의 엔딩크레딧</h1>
   <div class="steps" id="steps"></div>
   <div class="who-now" id="whoNow"></div>
 </header>
@@ -90,13 +90,20 @@
   const main = $('#main');
   const STEPS = [['seat', '① 자리'], ['char', '② 캐릭터'], ['msg', '③ 인사말·목소리'], ['check', '④ 내기']];
   const st = {
-    code: localStorage.getItem('ec_code') || '',
+    code: localStorage.getItem('ec_code_' + EC.apiKey) || '',
     roster: [], className: '', me: null,
     seat: '', char: null, msg: '', voice: Object.assign({}, EC.DEFAULT_VOICE),
     step: '', reached: 0, previewView: 'front'
   };
   if (EC.isDemo) document.body.insertAdjacentHTML('beforeend', '<div class="demo-badge">체험 모드</div>');
 
+  function applyRoster(r) {
+    st.roster = r.students; st.className = r.className || '우리 반';
+    EC.setLayout(r.layout);
+    const t = EC.titleOf({ title: r.title });
+    $('#appTitle').textContent = '🎬 ' + t; document.title = t;
+    if (st.me && st.seat && !EC.SEATS.includes(st.seat)) st.seat = '';
+  }
   function toast(t, ms) {
     const el = document.createElement('div'); el.className = 'toast'; el.textContent = t;
     document.body.appendChild(el); setTimeout(() => el.remove(), ms || 2600);
@@ -133,8 +140,8 @@
       $('#enter').disabled = true;
       const r = await api('roster', { code: st.code });
       if (!r.ok) { showCode(EC.errText(r)); return; }
-      localStorage.setItem('ec_code', st.code);
-      st.roster = r.students; st.className = r.className;
+      localStorage.setItem('ec_code_' + EC.apiKey, st.code);
+      applyRoster(r);
       showWho();
     };
     $('#enter').onclick = enter;
@@ -153,7 +160,7 @@
       if (!r.ok) { toast(EC.errText(r)); b.disabled = false; return; }
       const s = r.student;
       st.me = { no: s.no, name: s.name };
-      st.seat = s.seat || ''; st.char = s.char ? EC.normChar(s.char) : EC.randomChar();
+      st.seat = s.seat && EC.SEATS.includes(s.seat) ? s.seat : ''; st.char = s.char ? EC.normChar(s.char) : EC.randomChar();
       st.msg = s.msg || ''; st.voice = Object.assign({}, EC.DEFAULT_VOICE, s.voice || {});
       st.reached = s.time ? 3 : 0;
       go('seat');
@@ -163,7 +170,7 @@
   /* ---------- 자리 고르기 ---------- */
   async function refreshRoster() {
     const r = await api('roster', { code: st.code });
-    if (r.ok) { st.roster = r.students; st.className = r.className; }
+    if (r.ok) applyRoster(r);
   }
   async function showSeat() {
     main.innerHTML = `<div class="panel"><p class="title">교실에서 내 자리를 골라요</p>
@@ -252,7 +259,7 @@
     main.innerHTML = `<div class="msg-grid">
       <div class="panel"><p class="title">반 친구들과 선생님께 한마디</p>
         <p class="hint">엔딩크레딧에서 TV에 나오고, 컴퓨터 목소리가 읽어 줘요.</p>
-        <textarea id="msg" maxlength="${MAX}" placeholder="예) 1년 동안 같이 놀아 줘서 고마워! 5학년 때도 친하게 지내자!"></textarea>
+        <textarea id="msg" maxlength="${MAX}" placeholder="예) 1년 동안 같이 놀아 줘서 고마워! 다음 학년에도 친하게 지내자!"></textarea>
         <div class="count"><span id="cnt">0</span> / ${MAX}자</div></div>
       <div class="panel"><p class="title">내 목소리 고르기</p>
         <p class="hint">눌러 보고 마음에 드는 걸 골라요. 선생님 컴퓨터에서는 조금 다르게 들릴 수 있어요.</p>
@@ -316,10 +323,14 @@
   }
 
   /* 시작 */
-  if (st.code) {
+  if (!EC.hasBackend) {
+    main.innerHTML = `<div class="panel code-box"><p class="title">선생님이 알려 주신 주소로 들어와요</p>
+      <p class="hint">선생님 화면에 있는 학생 주소나 QR 코드로 들어오면 돼요.</p>
+      <p class="hint" style="margin-top:24px;font-size:15px">어떤 건지 먼저 보고 싶다면 → <a href="index.html?k=demo">체험해 보기</a></p></div>`;
+  } else if (st.code) {
     api('roster', { code: st.code }).then((r) => {
       if (!r.ok) return showCode(r.err === 'code' ? '' : EC.errText(r));
-      st.roster = r.students; st.className = r.className; showWho();
+      applyRoster(r); showWho();
     });
   } else showCode();
 })();

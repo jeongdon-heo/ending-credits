@@ -8,13 +8,14 @@
 <style>
   header { display: flex; align-items: center; gap: 16px; padding: 12px 22px; background: #fff; border-bottom: 2px solid var(--line); flex-wrap: wrap; }
   header h1 { margin: 0; font-size: 24px; color: var(--pri); }
-  .tabs { display: flex; gap: 6px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
   .tabs button { border: 0; background: #f3ebe1; border-radius: 12px; padding: 9px 16px; font-family: 'Jua', sans-serif; font-size: 17px; color: var(--ink); }
   .tabs button.on { background: var(--pri); color: #fff; }
   main { max-width: 1250px; margin: 0 auto; padding: 18px 20px 60px; }
   .panel { background: #fff; border-radius: var(--r); padding: 20px 24px; box-shadow: 0 2px 0 var(--line); margin-bottom: 16px; }
   .title { font-family: 'Jua', sans-serif; font-size: 24px; margin: 0 0 6px; }
   .hint { color: var(--sub); margin: 0 0 12px; line-height: 1.6; }
+  .warn { color: var(--warn); }
   .login { max-width: 420px; margin: 10vh auto; text-align: center; }
   .login input { margin: 10px 0; text-align: center; }
   .stat { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
@@ -28,14 +29,30 @@
   tr.off td { opacity: .45; }
   tr.none td.msg { color: var(--sub); }
   .acts { display: flex; gap: 6px; flex-wrap: wrap; }
-  .form { display: grid; grid-template-columns: 150px 1fr; gap: 10px 14px; align-items: center; max-width: 720px; }
+  .form { display: grid; grid-template-columns: 150px 1fr; gap: 10px 14px; align-items: center; max-width: 760px; }
   .form label { font-weight: 600; }
+  .form small { grid-column: 2; color: var(--sub); margin-top: -6px; }
   #roster { min-height: 320px; font-size: 17px; line-height: 1.55; }
   .show-box { display: grid; grid-template-columns: 1fr 260px; gap: 20px; align-items: center; }
-  .url { font-family: Consolas, monospace; font-size: 16px; background: #f6f1ea; padding: 8px 12px; border-radius: 10px; word-break: break-all; }
-  #qr svg, #qr img { width: 240px; height: 240px; }
-  ol.how li { margin: 6px 0; line-height: 1.6; }
-  kbd { background: #f3ebe1; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; padding: 1px 7px; font-family: inherit; }
+  .url { font-family: Consolas, monospace; font-size: 15px; background: #f6f1ea; padding: 8px 12px; border-radius: 10px; word-break: break-all; }
+  #qr svg { width: 240px; height: 240px; }
+  ol.how li { margin: 8px 0; line-height: 1.65; }
+  kbd, .ui { background: #f3ebe1; border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; padding: 1px 7px; font-family: inherit; white-space: nowrap; }
+  .wizard { max-width: 900px; margin: 0 auto; }
+  .wizard ol.how > li { margin: 14px 0; }
+  .wizard ol.how > li > b:first-child { font-size: 18px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  /* 자리 배치 */
+  .lay { display: grid; grid-template-columns: 360px 1fr; gap: 22px; align-items: start; }
+  .stepper { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+  .stepper b { min-width: 30px; text-align: center; font-size: 22px; font-family: 'Jua', sans-serif; }
+  .stepper span { min-width: 120px; }
+  .grid-front { text-align: center; background: #2F5F4B; color: #fff; border-radius: 8px; padding: 6px; font-family: 'Jua', sans-serif; margin-bottom: 10px; }
+  .seatgrid { display: grid; gap: 8px; justify-content: center; }
+  .seatgrid button { width: 46px; height: 38px; border-radius: 8px; border: 2px solid #9B7449; background: #E9C99A; font-size: 12px; color: #6b4b2a; padding: 0; }
+  .seatgrid button.off { background: transparent; border: 2px dashed #d5c6b4; color: #c9b9a6; }
+  .lay-prev { aspect-ratio: 16/9; border-radius: 14px; }
+  .presets { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 14px; }
 </style>
 </head>
 <body>
@@ -48,32 +65,105 @@
 (function () {
   const { $, $$, esc, api } = EC;
   const main = $('#main');
-  let pw = sessionStorage.getItem('ec_pw') || '';
+  const PWKEY = 'ec_pw_' + EC.apiKey;
+  let pw = sessionStorage.getItem(PWKEY) || '';
   let data = null, tab = 'status';
   if (EC.isDemo) document.body.insertAdjacentHTML('beforeend', '<div class="demo-badge">체험 모드</div>');
-  function toast(t, ms) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), ms || 2400); }
+  function toast(t, ms) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), ms || 2600); }
+  /** 두 번 눌러야 실행되는 단추 (실수 방지) */
+  function sure(btn, label, fn) {
+    if (!btn.dataset.sure) {
+      const orig = btn.textContent, ghost = btn.classList.contains('ghost');
+      btn.dataset.sure = '1'; btn.textContent = label; btn.classList.remove('ghost'); btn.style.background = 'var(--warn)';
+      setTimeout(() => { if (btn.isConnected && btn.dataset.sure) { delete btn.dataset.sure; btn.textContent = orig; if (ghost) btn.classList.add('ghost'); btn.style.background = ''; } }, 4000);
+      return;
+    }
+    delete btn.dataset.sure; fn();
+  }
 
-  /* ---------- 로그인 ---------- */
+  /* ================= 처음: 구글 시트 연결 안내 ================= */
+  function showWizard(err) {
+    $('#tabs').innerHTML = ''; $('#hdrR').innerHTML = '';
+    main.innerHTML = `<div class="wizard"><div class="panel">
+      <p class="title">처음 쓰시는 선생님, 반가워요! 👋</p>
+      <p class="hint">학생들이 쓴 이름·캐릭터·인사말은 <b>선생님 구글 계정의 구글 시트</b>에만 저장돼요. 다른 선생님이나 이 사이트를 만든 사람에게는 가지 않아요.<br>
+      아래 순서대로 <b>한 번만</b> 준비하면 돼요. 10분쯤 걸려요.</p>
+      <ol class="how">
+        <li><b>새 구글 시트 만들기</b><br>
+          <a class="btn small" href="https://sheets.new" target="_blank" rel="noopener">새 구글 시트 열기 ↗</a>
+          → 왼쪽 위 '제목 없는 스프레드시트'를 눌러 이름을 바꿔요. (예: <i>엔딩크레딧 자료</i>)</li>
+        <li><b>Apps Script 열기</b><br>시트 위쪽 메뉴에서 <span class="ui">확장 프로그램</span> → <span class="ui">Apps Script</span> 를 눌러요. 새 창이 열려요.</li>
+        <li><b>코드 붙여 넣기</b><br>
+          <button class="btn small green" id="copyCode">📋 코드 복사하기</button> <span class="hint" id="copyMsg"></span><br>
+          Apps Script 창에 원래 있던 글자(<code>function myFunction() …</code>)를 <b>모두 지우고</b> <kbd>Ctrl</kbd>+<kbd>V</kbd> 로 붙여 넣은 뒤 💾 저장을 눌러요.</li>
+        <li><b>한 번 실행해서 허락하기</b><br>
+          위쪽 가운데 함수 칸이 <span class="ui">setup</span> 인지 확인하고 <span class="ui">▶ 실행</span> 을 눌러요.<br>
+          '승인 필요' 창이 뜨면 <span class="ui">권한 검토</span> → 내 계정 선택 → <span class="ui">고급</span> → <span class="ui">(안전하지 않음)으로 이동</span> → <span class="ui">허용</span><br>
+          <span class="hint">※ '안전하지 않음'은 구글이 검사하지 않은 개인 코드라는 뜻이에요. 이 코드는 선생님 시트 안에서만 움직여요.</span></li>
+        <li><b>웹 앱으로 배포하기</b><br>
+          오른쪽 위 <span class="ui">배포</span> → <span class="ui">새 배포</span> → 톱니바퀴 ⚙ → <span class="ui">웹 앱</span><br>
+          · 다음 사용자 인증 정보로 실행: <b>나</b><br>
+          · 액세스 권한이 있는 사용자: <b>모든 사용자</b><br>
+          → <span class="ui">배포</span> → 나오는 <b>웹 앱 URL</b>을 <span class="ui">복사</span> 해요.</li>
+        <li><b>여기에 붙여 넣고 연결하기</b>
+          <div class="row" style="margin-top:8px"><input type="text" id="url" placeholder="https://script.google.com/macros/s/……/exec" style="flex:1;min-width:280px"><button class="btn" id="connect">연결하기</button></div>
+          <p class="hint warn" id="err">${esc(err || '')}</p></li>
+      </ol></div>
+      <div class="panel"><p class="title">먼저 둘러보고 싶다면</p><p class="hint">가짜 학생 24명 자료로 모든 화면을 미리 써 볼 수 있어요. 이 컴퓨터 안에서만 움직여요.</p>
+        <button class="btn ghost" id="demo">체험 모드로 둘러보기</button></div></div>`;
+    $('#copyCode').onclick = async () => {
+      try {
+        const code = await (await fetch('apps-script/Code.gs', { cache: 'no-store' })).text();
+        if (!/function doPost/.test(code)) throw new Error('파일을 못 읽었어요');
+        await navigator.clipboard.writeText(code);
+        $('#copyMsg').textContent = '✅ 복사했어요! 이제 Apps Script 창에 붙여 넣으세요.';
+      } catch (e) {
+        $('#copyMsg').innerHTML = '복사가 안 됐어요. <a href="apps-script/Code.gs" target="_blank">코드 파일</a>을 열어 전체 선택(Ctrl+A) 후 복사해 주세요.';
+      }
+    };
+    $('#connect').onclick = async () => {
+      const id = EC.idFromUrl($('#url').value);
+      if (!id) return ($('#err').textContent = '주소가 맞지 않아요. https://script.google.com/macros/s/…/exec 모양의 주소를 붙여 넣어 주세요.');
+      $('#connect').disabled = true; $('#err').textContent = '확인하는 중…';
+      try {
+        const r = await (await fetch('https://script.google.com/macros/s/' + id + '/exec', { method: 'POST', body: JSON.stringify({ fn: 'tStatus' }) })).json();
+        if (!r.ok) throw new Error(r.err);
+      } catch (e) {
+        $('#connect').disabled = false;
+        return ($('#err').textContent = '연결이 안 돼요. 5단계에서 액세스 권한을 "모든 사용자"로 했는지, 4단계 실행(허락)을 했는지 확인해 주세요.');
+      }
+      EC.setApiKey(id); location.href = 'teacher.html?k=' + encodeURIComponent(id);
+    };
+    $('#demo').onclick = () => { EC.setApiKey('demo'); location.href = 'teacher.html?k=demo'; };
+  }
+
+  /* ================= 로그인 ================= */
   async function start() {
+    if (!EC.hasBackend) return showWizard();
     if (pw) { const r = await api('tAll', { pw }); if (r.ok) { data = r; return showTabs(); } }
     const s = await api('tStatus', {});
-    if (!s.ok) { main.innerHTML = `<div class="panel login"><p class="title">연결이 안 돼요</p><p class="hint">${esc(EC.errText(s))}</p><button class="btn" onclick="location.reload()">다시 시도</button></div>`; return; }
+    if (!s.ok) {
+      main.innerHTML = `<div class="panel login"><p class="title">구글 시트에 연결이 안 돼요</p><p class="hint">${esc(EC.errText(s))}</p>
+        <div class="row" style="justify-content:center"><button class="btn" onclick="location.reload()">다시 시도</button><button class="btn ghost" id="reconnect">연결 다시 하기</button></div></div>`;
+      $('#reconnect').onclick = () => { EC.setApiKey(''); location.href = 'teacher.html'; };
+      return;
+    }
     if (!s.hasPw) {
-      main.innerHTML = `<div class="panel login"><p class="title">처음이시네요! 비밀번호를 정해요</p>
+      main.innerHTML = `<div class="panel login"><p class="title">연결됐어요! 비밀번호를 정해요</p>
         <p class="hint">선생님 화면과 상영 화면에 들어갈 때 쓰는 비밀번호예요. 학생들에게는 알려 주지 마세요.</p>
         <input type="password" id="p1" placeholder="비밀번호 (4자 이상)"><input type="password" id="p2" placeholder="한 번 더">
-        <p class="hint" id="err" style="color:var(--warn)"></p><button class="btn" id="ok">정하기</button></div>`;
+        <p class="hint warn" id="err"></p><button class="btn" id="ok">정하기</button></div>`;
       $('#ok').onclick = async () => {
         const a = $('#p1').value, b = $('#p2').value;
         if (a.length < 4) return ($('#err').textContent = '4자 이상으로 정해 주세요.');
         if (a !== b) return ($('#err').textContent = '두 번 넣은 비밀번호가 달라요.');
         const r = await api('tSetPw', { pw: a });
         if (!r.ok) return ($('#err').textContent = EC.errText(r));
-        login(a);
+        tab = 'setup'; login(a);
       };
     } else {
       main.innerHTML = `<div class="panel login"><p class="title">선생님 비밀번호</p>
-        <input type="password" id="p1" autofocus><p class="hint" id="err" style="color:var(--warn)"></p><button class="btn" id="ok">들어가기</button>
+        <input type="password" id="p1" autofocus><p class="hint warn" id="err"></p><button class="btn" id="ok">들어가기</button>
         <p class="hint" style="margin-top:18px;font-size:14px">비밀번호를 잊으셨으면 구글 시트 '설정' 탭의 '선생님비밀번호' 칸을 지우고 새로 정하면 돼요.</p></div>`;
       const go = () => login($('#p1').value, true);
       $('#ok').onclick = go; $('#p1').onkeydown = (e) => { if (e.key === 'Enter') go(); };
@@ -82,24 +172,26 @@
   async function login(p, showErr) {
     const r = await api('tAll', { pw: p });
     if (!r.ok) { if (showErr) $('#err').textContent = EC.errText(r); return; }
-    pw = p; sessionStorage.setItem('ec_pw', p); data = r; showTabs();
+    pw = p; sessionStorage.setItem(PWKEY, p); data = r; showTabs();
   }
   async function reload() { const r = await api('tAll', { pw }); if (r.ok) data = r; else toast(EC.errText(r)); }
 
-  /* ---------- 탭 ---------- */
+  /* ================= 탭 ================= */
   function showTabs() {
-    const T = [['status', '📋 제출 현황'], ['setup', '⚙️ 명단·설정'], ['show', '🎬 상영하기']];
+    EC.setLayout(data.settings.layout);
+    const T = [['status', '📋 제출 현황'], ['setup', '⚙️ 반 정보·명단'], ['seats', '🪑 자리 배치'], ['show', '🎬 학생 주소·상영'], ['more', '🗂️ 새 학년·연결']];
     $('#tabs').innerHTML = T.map(([k, l]) => `<button data-k="${k}" class="${k === tab ? 'on' : ''}">${l}</button>`).join('');
     $$('#tabs button').forEach((b) => b.onclick = () => { tab = b.dataset.k; showTabs(); });
     $('#hdrR').innerHTML = `<button class="btn ghost small" id="refresh">↻ 새로 불러오기</button>`;
     $('#refresh').onclick = async () => { await reload(); showTabs(); toast('새로 불러왔어요'); };
-    ({ status: showStatus, setup: showSetup, show: showShow })[tab]();
+    ({ status: showStatus, setup: showSetup, seats: showSeats, show: showShow, more: showMore })[tab]();
   }
 
-  /* ---------- 제출 현황 ---------- */
+  /* ================= 제출 현황 ================= */
   function showStatus() {
     const S = data.students, done = S.filter((s) => s.time);
     const miss = S.filter((s) => !s.time);
+    if (!S.length) { main.innerHTML = `<div class="panel"><p class="title">아직 명단이 없어요</p><p class="hint">'⚙️ 반 정보·명단' 탭에서 학생 이름을 먼저 넣어 주세요.</p></div>`; return; }
     main.innerHTML = `<div class="panel"><div class="stat"><span class="big">${done.length} / ${S.length}명</span><span>냈어요.</span>
         ${miss.length ? `<span class="missing">아직 안 낸 친구: ${miss.map((s) => `<span>${s.no} ${esc(s.name)}</span>`).join('')}</span>` : '<span>🎉 모두 냈어요!</span>'}</div>
         <p class="hint" style="margin-top:10px">인사말을 고치면 <b>저장</b> 버튼이 나와요. '상영 빼기'를 누르면 그 학생은 TV 차례에서 빠져요(마지막 이름 크레딧에는 나와요).</p></div>
@@ -121,67 +213,147 @@
         if (a === 'play') EC.speak(ta.value, s.voice);
         if (a === 'save') { const r = await api('tStudent', { pw, no, patch: { msg: ta.value } }); if (r.ok) { s.msg = ta.value; save.classList.add('hidden'); toast('저장했어요'); } else toast(EC.errText(r)); }
         if (a === 'ex') { const r = await api('tStudent', { pw, no, patch: { exclude: !s.exclude } }); if (r.ok) { s.exclude = !s.exclude; showStatus(); } else toast(EC.errText(r)); }
-        if (a === 'clear') {
-          if (!e.target.dataset.sure) { e.target.dataset.sure = '1'; e.target.textContent = '정말 지울까요?'; e.target.classList.remove('ghost'); e.target.style.background = 'var(--warn)'; setTimeout(() => { if (e.target.isConnected) { delete e.target.dataset.sure; e.target.textContent = '지우기'; e.target.classList.add('ghost'); e.target.style.background = ''; } }, 3500); return; }
+        if (a === 'clear') sure(e.target, '정말 지울까요?', async () => {
           const r = await api('tStudent', { pw, no, patch: { clear: true } });
           if (r.ok) { await reload(); showStatus(); toast(`${s.name} 학생 것을 지웠어요. 다시 낼 수 있어요.`); } else toast(EC.errText(r));
-        }
+        });
       });
     });
   }
 
-  /* ---------- 명단, 설정 ---------- */
+  /* ================= 반 정보·명단 ================= */
   function showSetup() {
     const st = data.settings;
     main.innerHTML = `<div class="panel"><p class="title">반 정보</p>
       <div class="form">
-        <label>반 이름</label><input type="text" id="className" value="${esc(st.className)}">
-        <label>담임 선생님</label><input type="text" id="teacherName" value="${esc(st.teacherName)}" placeholder="크레딧 마지막에 나와요">
-        <label>함께한 기간</label><input type="text" id="period" value="${esc(st.period)}">
+        <label>반 이름</label><input type="text" id="className" value="${esc(st.className)}" placeholder="예) 4학년 2반">
+        <label>담임 선생님</label><input type="text" id="teacherName" value="${esc(st.teacherName)}" placeholder="크레딧 마지막에 나와요 (비워 두면 안 나와요)">
+        <label>함께한 기간</label><input type="text" id="period" value="${esc(st.period)}" placeholder="예) 2026. 3. 2. ~ 2027. 1. 8.">
         <label>학생 입장 코드</label><input type="text" id="code" value="${esc(st.code)}" placeholder="학생들이 처음에 넣는 숫자">
+        <label>영상 제목</label><input type="text" id="title" value="${esc(st.title)}" placeholder="우리들의 엔딩크레딧">
+        <label>마지막 인사</label><input type="text" id="ending" value="${esc(st.ending)}" placeholder="고마웠어, ${esc(EC.classOf(st))}!">
+        <small>비워 두면 흐린 글자(예시)가 그대로 쓰여요.</small>
       </div><p style="margin:14px 0 0"><button class="btn" id="saveSet">반 정보 저장</button></p></div>
       <div class="panel"><p class="title">학생 명단</p>
-      <p class="hint">한 줄에 한 명씩, <b>번호 순서대로</b> 성까지 넣어요. 줄 순서가 곧 번호예요. 이미 낸 학생이 있을 때 순서를 바꾸면 내용이 다른 번호에 붙으니 조심하세요.</p>
-      <textarea id="roster">${esc(data.students.map((s) => s.name).join('\n'))}</textarea>
-      <p class="hint" id="rcount"></p><button class="btn" id="saveRoster">명단 저장</button></div>
-      <div class="panel"><p class="title">비밀번호 바꾸기</p><div class="form"><label>새 비밀번호</label><input type="password" id="newPw"></div>
-      <p style="margin:12px 0 0"><button class="btn ghost" id="savePw">바꾸기</button></p></div>
-      ${EC.isDemo ? '<div class="panel"><p class="title">체험 모드</p><p class="hint">지금은 가짜 자료로 움직이는 체험 모드예요.</p><button class="btn ghost" id="resetDemo">체험 자료 처음으로 되돌리기</button></div>' : ''}`;
-    const cnt = () => { $('#rcount').textContent = `지금 ${$('#roster').value.split('\n').filter((x) => x.trim()).length}명`; };
+      <p class="hint">한 줄에 한 명씩, <b>번호 순서대로</b> 성까지 넣어요. 줄 순서가 곧 번호예요. 엑셀이나 나이스에서 이름 칸을 복사해 붙여 넣어도 돼요.<br>
+      <span class="warn">이미 낸 학생이 있을 때 순서를 바꾸면 내용이 다른 번호에 붙으니 조심하세요.</span></p>
+      <textarea id="roster" placeholder="김하나&#10;이두리&#10;박세나">${esc(data.students.map((s) => s.name).join('\n'))}</textarea>
+      <p class="hint" id="rcount"></p><button class="btn" id="saveRoster">명단 저장</button></div>`;
+    const cnt = () => {
+      const n = $('#roster').value.split('\n').filter((x) => x.trim()).length, seats = EC.SEATS.length;
+      $('#rcount').innerHTML = `지금 ${n}명 · 자리 ${seats}개` + (n > seats ? ` <b class="warn">— 자리가 모자라요. '🪑 자리 배치' 탭에서 자리를 늘려 주세요.</b>` : '');
+    };
     $('#roster').oninput = cnt; cnt();
     $('#saveSet').onclick = async () => {
-      const s = {}; ['className', 'teacherName', 'period', 'code'].forEach((k) => s[k] = $('#' + k).value.trim());
+      const s = {}; ['className', 'teacherName', 'period', 'code', 'title', 'ending'].forEach((k) => s[k] = $('#' + k).value.trim());
       if (!s.code) return toast('입장 코드를 넣어 주세요.');
       const r = await api('tSettings', { pw, settings: s }); if (r.ok) { Object.assign(data.settings, s); toast('저장했어요'); } else toast(EC.errText(r));
     };
     $('#saveRoster').onclick = async () => {
-      const names = $('#roster').value.split('\n').map((x) => x.trim()).filter(Boolean);
-      const r = await api('tRoster', { pw, names }); if (r.ok) { await reload(); toast(`명단 ${names.length}명을 저장했어요`); } else toast(EC.errText(r));
+      // 엑셀에서 붙여 넣으면 '1	김하나'처럼 번호가 붙을 수 있어서 이름만 남겨요.
+      const names = $('#roster').value.split('\n').map((x) => x.trim().replace(/^\d+[\s.,)\t]+/, '').split('\t').pop().trim()).filter(Boolean);
+      const r = await api('tRoster', { pw, names }); if (r.ok) { await reload(); $('#roster').value = names.join('\n'); cnt(); toast(`명단 ${names.length}명을 저장했어요`); } else toast(EC.errText(r));
     };
-    $('#savePw').onclick = async () => {
-      const n = $('#newPw').value; if (n.length < 4) return toast('4자 이상으로 정해 주세요.');
-      const r = await api('tChangePw', { pw, newPw: n }); if (r.ok) { pw = n; sessionStorage.setItem('ec_pw', n); $('#newPw').value = ''; toast('비밀번호를 바꿨어요'); } else toast(EC.errText(r));
-    };
-    if ($('#resetDemo')) $('#resetDemo').onclick = () => { EC.demoReset(); sessionStorage.removeItem('ec_pw'); location.reload(); };
   }
 
-  /* ---------- 상영 ---------- */
+  /* ================= 자리 배치 ================= */
+  function showSeats() {
+    let L = EC.parseLayout(data.settings.layout);
+    main.innerHTML = `<div class="panel"><p class="title">우리 반 자리 배치</p>
+      <p class="hint">교실 <b>앞(칠판·TV)</b>에서 학생들을 바라본 모습이 아니라, <b>교실 뒤에서 앞을 본 모습</b>이에요. 학생들이 자리를 고르는 화면과 같아요.<br>
+      칸을 누르면 그 자리를 비우거나 다시 놓을 수 있어요.</p>
+      <div class="lay"><div>
+        <div class="presets"><button class="btn ghost small" data-p='{"cols":6,"rows":4,"pair":true,"off":[]}'>짝 6줄×4</button><button class="btn ghost small" data-p='{"cols":5,"rows":5,"pair":false,"off":[]}'>1인석 5줄×5</button><button class="btn ghost small" data-p='{"cols":4,"rows":6,"pair":true,"off":[]}'>짝 4줄×6</button><button class="btn ghost small" data-p='{"cols":6,"rows":5,"pair":false,"off":[]}'>1인석 6줄×5</button></div>
+        <div class="stepper"><span>줄 수 (왼→오)</span><button class="btn ghost small" data-d="cols:-1">－</button><b id="vc"></b><button class="btn ghost small" data-d="cols:1">＋</button></div>
+        <div class="stepper"><span>줄마다 자리 수</span><button class="btn ghost small" data-d="rows:-1">－</button><b id="vr"></b><button class="btn ghost small" data-d="rows:1">＋</button></div>
+        <label class="stepper" style="cursor:pointer"><input type="checkbox" id="pair" style="width:22px;height:22px;accent-color:var(--pri)"> 짝끼리 붙여 앉아요</label>
+        <div class="grid-front">앞 · 칠판 · TV</div>
+        <div class="seatgrid" id="grid"></div>
+        <p class="hint" id="lcount" style="margin-top:12px"></p>
+        <button class="btn" id="saveLay">자리 배치 저장</button>
+      </div>
+      <div><div class="stage-holder lay-prev" id="lh"><div class="stage" id="ls"></div></div></div></div></div>`;
+    const draw = () => {
+      EC.setLayout(L);
+      $('#vc').textContent = L.cols; $('#vr').textContent = L.rows; $('#pair').checked = L.pair;
+      const tpl = []; for (let c = 1; c <= L.cols; c++) { tpl.push('46px'); if (L.pair && c % 2 === 0 && c < L.cols) tpl.push('14px'); }
+      const g = $('#grid'); g.style.gridTemplateColumns = tpl.join(' ');
+      let h = '';
+      for (let r = 1; r <= L.rows; r++) for (let c = 1; c <= L.cols; c++) {
+        const id = c + '-' + r, off = L.off.includes(id);
+        h += `<button class="${off ? 'off' : ''}" data-id="${id}" title="${c}줄 ${r}번째">${off ? '빈칸' : c + '-' + r}</button>`;
+        if (L.pair && c % 2 === 0 && c < L.cols) h += '<span></span>';
+      }
+      g.innerHTML = h;
+      $$('button', g).forEach((b) => b.onclick = () => { const id = b.dataset.id; L.off = L.off.includes(id) ? L.off.filter((x) => x !== id) : L.off.concat(id); draw(); });
+      const n = EC.SEATS.length, m = data.students.length;
+      const lost = data.students.filter((s) => s.seat && !EC.SEATS.includes(s.seat));
+      $('#lcount').innerHTML = `자리 <b>${n}개</b> · 명단 ${m}명` + (n < m ? ' <b class="warn">— 자리가 모자라요</b>' : '') +
+        (lost.length ? `<br><span class="warn">이렇게 바꾸면 ${lost.map((s) => esc(s.name)).join(', ')} 학생의 자리가 없어져요. 그 학생은 자리를 다시 골라야 해요.</span>` : '');
+      const st = $('#ls');
+      st.innerHTML = EC.classroomSVG({ boardLeft: '', boardRight: EC.classOf(data.settings) });
+      const by = {}; data.students.forEach((s) => { if (s.seat && s.char) by[s.seat] = s.char; });
+      EC.SEATS.forEach((id) => st.appendChild(EC.makeSeatEl(id, by[id] || null)));
+      fit();
+    };
+    const fit = EC.fitStage($('#ls'), $('#lh'));
+    $$('[data-p]').forEach((b) => b.onclick = () => { L = EC.parseLayout(JSON.parse(b.dataset.p)); draw(); });
+    $$('[data-d]').forEach((b) => b.onclick = () => { const [k, d] = b.dataset.d.split(':'); L[k] = L[k] + +d; L = EC.parseLayout(L); draw(); });
+    $('#pair').onchange = (e) => { L.pair = e.target.checked; draw(); };
+    $('#saveLay').onclick = async () => {
+      const r = await api('tSettings', { pw, settings: { layout: JSON.stringify(L) } });
+      if (r.ok) { data.settings.layout = JSON.stringify(L); toast('자리 배치를 저장했어요'); } else toast(EC.errText(r));
+    };
+    draw();
+  }
+
+  /* ================= 학생 주소·상영 ================= */
   function showShow() {
-    const stuUrl = new URL('index.html', location.href).href.replace(/[?#].*$/, '');
+    const stuUrl = EC.linkTo('index.html');
     main.innerHTML = `<div class="panel show-box"><div>
         <p class="title">학생 접속 주소</p><p class="url">${esc(stuUrl)}</p>
-        <p class="hint">웨일북에서 이 주소를 열거나 QR을 찍게 해 주세요. 입장 코드는 <b style="font-size:22px">${esc(data.settings.code)}</b> 예요.</p></div>
+        <div class="row"><button class="btn ghost small" id="copyStu">📋 주소 복사</button></div>
+        <p class="hint" style="margin-top:10px">웨일북에서 이 주소를 열거나 QR을 찍게 해 주세요. 입장 코드는 <b style="font-size:22px">${esc(data.settings.code)}</b> 예요.<br>
+        <span style="font-size:14px">이 주소에는 선생님 구글 시트 연결 정보가 들어 있어서, 다른 반 주소와 섞이지 않아요.</span></p></div>
         <div id="qr"></div></div>
       <div class="panel"><p class="title">상영하기</p>
         <ol class="how">
-          <li>교실 TV에 연결된 컴퓨터의 <b>크롬</b>에서 이 화면을 열고 아래 단추를 눌러요.</li>
+          <li>교실 TV에 연결된 컴퓨터의 <b>크롬</b>에서 아래 단추를 눌러요. 다른 컴퓨터라면 이 선생님 화면 주소를 그 컴퓨터에서 열면 돼요:<br><span class="url" style="display:inline-block;margin-top:4px">${esc(EC.linkTo('teacher.html'))}</span></li>
           <li>상영 화면에서 <b>반 단체 사진</b>을 골라요. 사진은 그 컴퓨터 안에서만 쓰이고 어디에도 올라가지 않아요.</li>
-          <li><b>▶ 상영 시작</b>을 누르면 전체 화면으로 시작해요. 소리가 나오는지 미리 확인해 주세요.</li>
+          <li><b>▶ 상영 시작</b>을 누르면 전체 화면으로 시작해요. 먼저 <b>🔊 소리 시험</b>으로 소리를 확인해 주세요.</li>
           <li>상영 중 단추: <kbd>스페이스</kbd> 잠깐 멈춤 · <kbd>→</kbd> 다음 친구 · <kbd>←</kbd> 앞 친구 · <kbd>F</kbd> 전체 화면 · <kbd>M</kbd> 음악 끄고 켜기</li>
         </ol>
         <button class="btn green" id="open" style="font-size:22px;padding:14px 30px">🎬 상영 화면 열기</button></div>`;
-    $('#open').onclick = () => window.open('show.html', '_blank');
+    $('#open').onclick = () => window.open(EC.linkTo('show.html'), '_blank');
+    $('#copyStu').onclick = async () => { try { await navigator.clipboard.writeText(stuUrl); toast('복사했어요'); } catch (e) { toast('복사가 안 됐어요. 주소를 직접 선택해 복사해 주세요.'); } };
     try { const q = qrcode(0, 'M'); q.addData(stuUrl); q.make(); $('#qr').innerHTML = q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); } catch (e) { /* QR 없이도 괜찮아요 */ }
+  }
+
+  /* ================= 새 학년·연결 ================= */
+  function showMore() {
+    main.innerHTML = `<div class="panel"><p class="title">🌱 새 학년 시작하기</p>
+      <p class="hint">새 학년도에 다시 쓸 때 눌러요. 지금 학생 자료(명단·자리·캐릭터·인사말)는 구글 시트 안의 <b>'보관 날짜' 탭</b>으로 옮겨 두고 비워요.<br>
+      반 이름·담임·자리 배치·비밀번호는 그대로 남으니 새 반에 맞게 고쳐 주세요. <b>입장 코드는 새로 바뀌어요.</b></p>
+      <button class="btn ghost" id="newYear">새 학년 시작하기</button><p class="hint" id="nyMsg" style="margin-top:10px"></p></div>
+      <div class="panel"><p class="title">비밀번호 바꾸기</p><div class="form"><label>새 비밀번호</label><input type="password" id="newPw"></div>
+      <p style="margin:12px 0 0"><button class="btn ghost" id="savePw">바꾸기</button></p></div>
+      <div class="panel"><p class="title">🔗 연결된 구글 시트</p>
+      <p class="hint">${EC.isDemo ? '지금은 <b>체험 모드</b>예요. 가짜 자료로 이 컴퓨터 안에서만 움직여요.' : '연결 정보: <code>' + esc(EC.apiKey.slice(0, 12)) + '…</code>'}<br>
+      다른 구글 시트로 바꾸거나 처음 연결 안내를 다시 보려면 눌러요. 지금 시트의 자료는 지워지지 않아요.</p>
+      <div class="row"><button class="btn ghost" id="reconnect">${EC.isDemo ? '체험 끝내고 내 구글 시트 연결하기' : '다른 구글 시트 연결하기'}</button>
+      ${EC.isDemo ? '<button class="btn ghost" id="resetDemo">체험 자료 처음으로 되돌리기</button>' : ''}</div></div>`;
+    $('#newYear').onclick = (e) => sure(e.target, '정말 새 학년을 시작할까요? (한 번 더 누르면 실행)', async () => {
+      const r = await api('tNewYear', { pw });
+      if (!r.ok) return toast(EC.errText(r));
+      await reload();
+      $('#nyMsg').innerHTML = `✅ 새 학년 준비 끝! ${r.archived ? `지난 자료는 시트의 <b>'${esc(r.archived)}'</b> 탭에 있어요. ` : ''}새 입장 코드는 <b>${esc(r.code)}</b> 예요. '⚙️ 반 정보·명단'에서 반 이름과 명단을 넣어 주세요.`;
+    });
+    $('#savePw').onclick = async () => {
+      const n = $('#newPw').value; if (n.length < 4) return toast('4자 이상으로 정해 주세요.');
+      const r = await api('tChangePw', { pw, newPw: n }); if (r.ok) { pw = n; sessionStorage.setItem(PWKEY, n); $('#newPw').value = ''; toast('비밀번호를 바꿨어요'); } else toast(EC.errText(r));
+    };
+    $('#reconnect').onclick = () => { EC.setApiKey(''); location.href = 'teacher.html'; };
+    if ($('#resetDemo')) $('#resetDemo').onclick = () => { EC.demoReset(); sessionStorage.removeItem(PWKEY); location.reload(); };
   }
 
   start();

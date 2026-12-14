@@ -5,8 +5,20 @@
  */
 var SET = '설정', STU = '학생';
 var HEAD = ['번호', '이름', '자리', '인사말', '캐릭터', '목소리', '제출시각', '상영제외'];
-var KEYS = { className: '반이름', teacherName: '담임', period: '기간', code: '입장코드', pw: '선생님비밀번호' };
-var SEATS = (function () { var a = []; for (var c = 1; c <= 5; c++) for (var r = 1; r <= 5; r++) if (!(c === 5 && r === 1)) a.push(c + '-' + r); return a; })();
+var KEYS = { className: '반이름', teacherName: '담임', period: '기간', code: '입장코드', pw: '선생님비밀번호', title: '제목', ending: '마지막인사', layout: '자리배치' };
+var PUBLIC_KEYS = ['className', 'teacherName', 'period', 'code', 'title', 'ending', 'layout'];
+
+/** 자리 배치(JSON 글자)에서 쓸 수 있는 자리 이름 목록을 만들어요. 화면 쪽 EC.parseLayout 과 같은 규칙이에요. */
+function seatsOf_(layoutStr) {
+  var o; try { o = JSON.parse(layoutStr); } catch (e) { o = null; }
+  o = o || { cols: 6, rows: 4, pair: true, off: [] };
+  var cols = Math.max(1, Math.min(8, Math.round(Number(o.cols)) || 6)), rows = Math.max(1, Math.min(7, Math.round(Number(o.rows)) || 4));
+  var off = Array.isArray(o.off) ? o.off.map(String) : [], a = [];
+  for (var c = 1; c <= cols; c++) for (var r = 1; r <= rows; r++) if (off.indexOf(c + '-' + r) < 0) a.push(c + '-' + r);
+  return a;
+}
+function schoolYear_() { var d = new Date(); return d.getMonth() >= 2 ? d.getFullYear() : d.getFullYear() - 1; }
+function newCode_() { return String(1000 + Math.floor(Math.random() * 9000)); }
 
 /** 처음 한 번 실행: 시트를 준비하고 권한을 허락받아요. */
 function setup() {
@@ -20,9 +32,9 @@ function ensure_() {
   if (!s) {
     s = ss.insertSheet(SET);
     s.getRange('B:B').setNumberFormat('@'); // 0으로 시작하는 입장 코드도 그대로 두려고 글자로 저장
-    s.getRange(1, 1, 6, 2).setValues([
-      ['항목', '값'], [KEYS.className, '4학년 2반'], [KEYS.teacherName, ''],
-      [KEYS.period, '2026. 3. 2. ~ 2026. 12. 31.'], [KEYS.code, String(1000 + Math.floor(Math.random() * 9000))], [KEYS.pw, '']
+    s.getRange(1, 1, 9, 2).setValues([
+      ['항목', '값'], [KEYS.className, ''], [KEYS.teacherName, ''], [KEYS.period, schoolYear_() + '학년도'],
+      [KEYS.code, newCode_()], [KEYS.pw, ''], [KEYS.title, ''], [KEYS.ending, ''], [KEYS.layout, '']
     ]);
     s.setColumnWidth(1, 140); s.setColumnWidth(2, 320);
   }
@@ -108,7 +120,7 @@ function handle_(a) {
   switch (a.fn) {
     case 'roster':
       if (!codeOk()) return { ok: false, err: 'code' };
-      return { ok: true, className: S.className, students: readStudents_().map(function (s) { return { no: s.no, name: s.name, seat: s.seat, char: s.char, submitted: !!s.time }; }) };
+      return { ok: true, className: S.className, title: S.title, layout: S.layout, students: readStudents_().map(function (s) { return { no: s.no, name: s.name, seat: s.seat, char: s.char, submitted: !!s.time }; }) };
     case 'mine':
       if (!codeOk()) return { ok: false, err: 'code' };
       var m = find(readStudents_(), a.no); if (!m) return { ok: false, err: 'no_student' };
@@ -117,7 +129,7 @@ function handle_(a) {
       if (!codeOk()) return { ok: false, err: 'code' };
       list = readStudents_();
       var s = find(list, a.no); if (!s) return { ok: false, err: 'no_student' };
-      if (SEATS.indexOf(a.seat) < 0) return { ok: false, err: 'bad_seat' };
+      if (seatsOf_(S.layout).indexOf(a.seat) < 0) return { ok: false, err: 'bad_seat' };
       for (var i = 0; i < list.length; i++) if (list[i].no !== s.no && list[i].seat === a.seat) return { ok: false, err: 'seat_taken' };
       s.seat = a.seat; s.char = cleanChar_(a.char); s.msg = String(a.msg || '').slice(0, 100); s.voice = cleanVoice_(a.voice); s.time = Date.now();
       writeStudent_(s); return { ok: true };
@@ -128,10 +140,16 @@ function handle_(a) {
       setSetting_('pw', hash_(String(a.pw))); return { ok: true };
     case 'tAll':
       if (!auth()) return { ok: false, err: 'pw' };
-      return { ok: true, settings: { className: S.className, teacherName: S.teacherName, period: S.period, code: S.code }, students: readStudents_().map(function (s) { delete s.row; return s; }) };
+      var pubSet = {}; PUBLIC_KEYS.forEach(function (k) { pubSet[k] = S[k] || ''; });
+      return { ok: true, settings: pubSet, students: readStudents_().map(function (s) { delete s.row; return s; }) };
     case 'tSettings':
       if (!auth()) return { ok: false, err: 'pw' };
-      ['className', 'teacherName', 'period', 'code'].forEach(function (k) { if (a.settings && a.settings[k] != null) setSetting_(k, String(a.settings[k]).slice(0, 60)); });
+      PUBLIC_KEYS.forEach(function (k) {
+        if (!a.settings || a.settings[k] == null) return;
+        var v = a.settings[k];
+        if (k === 'layout') v = typeof v === 'string' ? v : JSON.stringify(v);
+        setSetting_(k, String(v).slice(0, k === 'layout' ? 2000 : 80));
+      });
       return { ok: true };
     case 'tRoster':
       if (!auth()) return { ok: false, err: 'pw' };
@@ -157,6 +175,17 @@ function handle_(a) {
       if (!auth()) return { ok: false, err: 'pw' };
       if (String(a.newPw || '').length < 4) return { ok: false, err: 'pw' };
       setSetting_('pw', hash_(String(a.newPw))); return { ok: true };
+    case 'tNewYear':
+      // 새 학년 준비: 지금 학생 자료를 '보관' 탭으로 복사해 두고 비워요. 입장 코드도 새로 정해요.
+      if (!auth()) return { ok: false, err: 'pw' };
+      var book = SpreadsheetApp.getActiveSpreadsheet(), cur = book.getSheetByName(STU);
+      var name = '보관 ' + Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH-mm');
+      if (cur.getLastRow() > 1) cur.copyTo(book).setName(name);
+      else name = '';
+      if (cur.getLastRow() > 1) cur.getRange(2, 1, cur.getLastRow() - 1, HEAD.length).clearContent();
+      var code = newCode_();
+      setSetting_('code', code); setSetting_('period', schoolYear_() + '학년도');
+      return { ok: true, code: code, archived: name };
   }
   return { ok: false, err: 'fn' };
 }
