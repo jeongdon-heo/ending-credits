@@ -30,35 +30,43 @@
       { v: 'short', label: '짧은 머리' }, { v: 'side', label: '옆가르마' }, { v: 'buzz', label: '스포츠' },
       { v: 'spiky', label: '삐죽삐죽' }, { v: 'curly', label: '뽀글뽀글' }, { v: 'bob', label: '단발' },
       { v: 'long', label: '긴 머리' }, { v: 'pony', label: '묶은 머리' }, { v: 'pigtails', label: '양갈래' },
-      { v: 'bun', label: '똥머리' }
+      { v: 'bun', label: '똥머리' }, { v: 'braid', label: '땋은 머리' }, { v: 'bowlcut', label: '바가지' }
     ],
     eyes: [
       { v: 'dot', label: '동글' }, { v: 'shine', label: '반짝' }, { v: 'happy', label: '웃는 눈' },
-      { v: 'wink', label: '윙크' }, { v: 'sleepy', label: '졸린 눈' }, { v: 'star', label: '별 눈' }
+      { v: 'wink', label: '윙크' }, { v: 'sleepy', label: '졸린 눈' }, { v: 'star', label: '별 눈' },
+      { v: 'heart', label: '하트 눈' }, { v: 'big', label: '깜짝 눈' }
     ],
     mouth: [
       { v: 'smile', label: '미소' }, { v: 'grin', label: '활짝' }, { v: 'o', label: '오!' },
-      { v: 'cat', label: '고양이' }, { v: 'tongue', label: '메롱' }
+      { v: 'cat', label: '고양이' }, { v: 'tongue', label: '메롱' }, { v: 'teeth', label: '이 보이게' }
     ],
     top: [
       { v: 'tee', label: '반팔' }, { v: 'long', label: '긴팔' }, { v: 'stripe', label: '줄무늬' },
-      { v: 'hoodie', label: '후드티' }, { v: 'collar', label: '셔츠' }
+      { v: 'hoodie', label: '후드티' }, { v: 'collar', label: '셔츠' }, { v: 'pe', label: '체육복' },
+      { v: 'soccer', label: '축구복' }, { v: 'dress', label: '원피스' }, { v: 'hanbok', label: '한복' }
     ],
     acc: [
       { v: 'none', label: '없음' }, { v: 'glasses', label: '안경' }, { v: 'sunglasses', label: '선글라스' },
       { v: 'cap', label: '모자' }, { v: 'ribbon', label: '리본' }, { v: 'headband', label: '머리띠' },
-      { v: 'crown', label: '왕관' }, { v: 'headphones', label: '헤드폰' }, { v: 'flower', label: '꽃핀' }
+      { v: 'crown', label: '왕관' }, { v: 'headphones', label: '헤드폰' }, { v: 'flower', label: '꽃핀' },
+      { v: 'catears', label: '고양이 귀' }, { v: 'bunny', label: '토끼 귀' }, { v: 'bandaid', label: '반창고' }
     ],
-    blush: [{ v: true, label: '볼터치 있음' }, { v: false, label: '없음' }]
+    blush: [{ v: true, label: '볼터치 있음' }, { v: false, label: '없음' }],
+    act: [
+      { v: 'wave', label: '👋 손 흔들기' }, { v: 'v', label: '✌️ 브이' },
+      { v: 'jump', label: '🦘 점프' }, { v: 'heart', label: '💖 하트' }
+    ]
   };
   EC.CHAR_OPTIONS = OPT;
-  EC.DEFAULT_CHAR = { skin: 1, hair: 'short', hairColor: 0, eyes: 'dot', mouth: 'smile', blush: true, top: 'tee', topColor: 5, pants: 0, acc: 'none' };
+  EC.DEFAULT_CHAR = { skin: 1, hair: 'short', hairColor: 0, eyes: 'dot', mouth: 'smile', blush: true, top: 'tee', topColor: 5, pants: 0, acc: 'none', act: 'wave' };
   EC.randomChar = function () {
     const pick = (a) => a[Math.floor(Math.random() * a.length)].v;
     return {
       skin: pick(OPT.skin.slice(0, 4)), hair: pick(OPT.hair), hairColor: pick(OPT.hairColor.slice(0, 5)),
       eyes: pick(OPT.eyes), mouth: pick(OPT.mouth), blush: Math.random() < 0.7, top: pick(OPT.top),
-      topColor: pick(OPT.topColor), pants: pick(OPT.pants), acc: Math.random() < 0.45 ? 'none' : pick(OPT.acc)
+      topColor: pick(OPT.topColor), pants: pick(OPT.pants), acc: Math.random() < 0.45 ? 'none' : pick(OPT.acc),
+      act: pick(OPT.act)
     };
   };
   function norm(c) {
@@ -116,6 +124,12 @@
         r.backView = cover + `<path d="${P.tailL}" ${g}/><path d="${P.tailR}" ${g}/><circle cx="60" cy="72" r="6" fill="#FF6FA5" ${OUT}/><circle cx="140" cy="72" r="6" fill="#FF6FA5" ${OUT}/>`; break;
       case 'bun': r.back = `<circle cx="100" cy="28" r="20" ${g}/>`; r.front = `<path d="${P.side}" ${g}/>`;
         r.backView = cover + `<circle cx="100" cy="30" r="20" ${g}/>`; break;
+      case 'braid': {
+        const br = (x, y0) => [0, 1, 2, 3].map((i) => `<ellipse cx="${x + (i % 2 ? 2 : -2)}" cy="${y0 + i * 14}" rx="9" ry="8" ${g}/>`).join('') + `<circle cx="${x}" cy="${y0 + 52}" r="5" fill="#FF6FA5" ${OUT}/>`;
+        r.front = `<path d="${P.side}" ${g}/>` + br(50, 102) + br(150, 102);
+        r.backView = cover + br(70, 112) + br(130, 112); break;
+      }
+      case 'bowlcut': r.front = `<path d="${P.bowl}" ${g}/><path d="M66,64 L134,64" stroke="${shade(hc, -0.35)}" stroke-width="2"/>`; r.backView = cover; break;
     }
     return r;
   }
@@ -130,6 +144,8 @@
       case 'wink': return dot(82) + happy(118);
       case 'sleepy': return [82, 118].map((x) => `<path d="M${x - 8},85 Q${x},92 ${x + 8},85" fill="none" stroke="${D}" stroke-width="3.5" stroke-linecap="round"/>`).join('');
       case 'star': return star(82) + star(118);
+      case 'heart': return [82, 118].map((x) => `<path transform="translate(${x},87)" d="M0,8 C-15,-2 -10,-15 0,-7 C10,-15 15,-2 0,8 Z" fill="#E5484D" stroke="${D}" stroke-width="1.5"/>`).join('');
+      case 'big': return [82, 118].map((x) => `<circle cx="${x}" cy="85" r="10" fill="#fff" stroke="${D}" stroke-width="2.5"/><circle cx="${x}" cy="86" r="4.5" fill="${D}"/>`).join('');
       default: return dot(82) + dot(118);
     }
   }
@@ -140,6 +156,7 @@
       case 'o': return `<ellipse cx="100" cy="106" rx="6" ry="7" fill="#7A2E2E" stroke="${D}" stroke-width="2.5"/>`;
       case 'cat': return `<path d="M88,101 Q94,109 100,102 Q106,109 112,101" fill="none" stroke="${D}" stroke-width="3" stroke-linecap="round"/>`;
       case 'tongue': return `<path d="M96,105 Q100,118 106,106 Z" fill="#F07C8C" stroke="${D}" stroke-width="2"/><path d="M89,102 Q100,110 111,102" fill="none" stroke="${D}" stroke-width="3" stroke-linecap="round"/>`;
+      case 'teeth': return `<path d="M86,100 Q100,118 114,100 Z" fill="#fff" stroke="${D}" stroke-width="2.5" stroke-linejoin="round"/><path d="M88,103 L112,103 M100,101 L100,110" stroke="${D}" stroke-width="1.5"/>`;
       default: return `<path d="M89,101 Q100,112 111,101" fill="none" stroke="${D}" stroke-width="3" stroke-linecap="round"/>`;
     }
   }
@@ -157,22 +174,46 @@
       case 'crown': return `<path d="M72,36 L78,8 L91,24 L100,2 L109,24 L122,8 L128,36 Z" fill="#F6C343" ${OUT}/><circle cx="100" cy="28" r="4" fill="#E5484D"/>`;
       case 'headphones': return `<path d="M50,86 C42,6 158,6 150,86" fill="none" stroke="${LINE}" stroke-width="11"/><path d="M50,86 C42,6 158,6 150,86" fill="none" stroke="#5B5F6B" stroke-width="6"/><rect x="38" y="70" width="20" height="32" rx="9" fill="#E5484D" ${OUT}/><rect x="142" y="70" width="20" height="32" rx="9" fill="#E5484D" ${OUT}/>`;
       case 'flower': { let s = `<g transform="translate(${back ? 66 : 136},46)">`; for (let i = 0; i < 5; i++) { const a = (i * 2 * Math.PI) / 5; s += `<circle cx="${(8 * Math.cos(a)).toFixed(1)}" cy="${(8 * Math.sin(a)).toFixed(1)}" r="6.5" fill="#FFD1E0" stroke="${LINE}" stroke-width="2"/>`; } return s + `<circle r="5" fill="#F6C343" stroke="${LINE}" stroke-width="2"/></g>`; }
+      case 'catears': { const hc = HAIRC[c.hairColor];
+        return `<path d="M58,54 L62,14 L90,34 Z" fill="${hc}" ${OUT}/><path d="M66,44 L67,26 L81,36 Z" fill="#FFB3C7"/>` +
+          `<path d="M142,54 L138,14 L110,34 Z" fill="${hc}" ${OUT}/><path d="M134,44 L133,26 L119,36 Z" fill="#FFB3C7"/>`; }
+      case 'bunny': return [[80, -12], [120, 12]].map(([x, r]) => `<g transform="rotate(${r} ${x} 34)"><ellipse cx="${x}" cy="14" rx="10" ry="21" fill="#fff" ${OUT}/><ellipse cx="${x}" cy="16" rx="4.5" ry="14" fill="#FFB3C7"/></g>`).join('');
+      case 'bandaid': return back ? '' : `<g transform="rotate(-25 128 99)"><rect x="115" y="94" width="26" height="11" rx="5.5" fill="#F3C9A0" stroke="${LINE}" stroke-width="2"/><rect x="124" y="95.5" width="8" height="8" rx="1.5" fill="#E2AE85"/></g>`;
       default: return '';
     }
   }
-  function bodySVG(c, view) {
+  /* TV에 나올 때 동작: 팔을 어깨(왼 50,140 / 오른 150,140)를 중심으로 돌려요. [고정 각도, 움직임(값들), 걸리는 시간] */
+  const ARM_POSE = {
+    wave: { R: [-150, '-135;-170;-135', 0.8] },
+    v: { R: [-160, '-156;-166;-156', 1.2] },
+    jump: { R: [-150, null], L: [150, null] },
+    heart: { R: [-40, '-34;-52;-34', 1], L: [40, '34;52;34', 1] }
+  };
+  function armWrap(inner, side, act) {
+    const p = act && ARM_POSE[act] && ARM_POSE[act][side];
+    if (!p) return `<g>${inner}</g>`;
+    const cx = side === 'R' ? 150 : 50;
+    const anim = p[1] ? `<animateTransform attributeName="transform" type="rotate" values="${p[1].split(';').map((a) => `${a} ${cx} 140`).join(';')}" dur="${p[2]}s" repeatCount="indefinite"/>` : '';
+    return `<g transform="rotate(${p[0]} ${cx} 140)">${inner}${anim}</g>`;
+  }
+  function bodySVG(c, view, act) {
     const sk = SKIN[c.skin], tc = TOPC[c.topColor], pc = PANTC[c.pants];
     const back = view === 'back';
-    const sleeveFull = c.top === 'long' || c.top === 'hoodie' || c.top === 'collar';
+    const sleeveFull = ['long', 'hoodie', 'collar', 'pe', 'hanbok'].includes(c.top);
+    const light = tc === '#FFFFFF' || tc === '#F6D55C';
     let s = '';
     // 다리, 신발
     s += `<rect x="70" y="196" width="26" height="46" rx="6" fill="${pc}" ${OUT}/><rect x="104" y="196" width="26" height="46" rx="6" fill="${pc}" ${OUT}/>`;
     s += `<ellipse cx="82" cy="246" rx="16" ry="8" fill="#4A3B36" ${OUT}/><ellipse cx="118" cy="246" rx="16" ry="8" fill="#4A3B36" ${OUT}/>`;
     // 팔
-    [[40, 50], [140, 150]].forEach(([x, hx]) => {
-      s += `<rect x="${x}" y="132" width="20" height="62" rx="10" fill="${sleeveFull ? tc : sk}" ${OUT}/>`;
-      if (!sleeveFull) s += `<rect x="${x}" y="132" width="20" height="30" rx="10" fill="${tc}" ${OUT}/>`;
-      s += `<circle cx="${hx}" cy="198" r="9" fill="${sk}" ${OUT}/>`;
+    [[40, 50, 'L'], [140, 150, 'R']].forEach(([x, hx, side]) => {
+      let a = `<rect x="${x}" y="132" width="20" height="62" rx="10" fill="${sleeveFull ? tc : sk}" ${OUT}/>`;
+      if (!sleeveFull) a += `<rect x="${x}" y="132" width="20" height="30" rx="10" fill="${tc}" ${OUT}/>`;
+      if (c.top === 'pe') a += `<rect x="${x + 8}" y="136" width="4" height="54" fill="#fff"/>`;
+      if (c.top === 'hanbok') ['#E5484D', '#F6C343', '#4F7BE8', '#6CC56A'].forEach((col, i) => { a += `<rect x="${x + 1.5}" y="${150 + i * 9}" width="17" height="9" fill="${col}"/>`; });
+      a += `<circle cx="${hx}" cy="198" r="9" fill="${sk}" ${OUT}/>`;
+      if (side === 'R' && act === 'v' && !back) a += `<path d="M146,204 L140,224 M154,204 L160,224" stroke="${LINE}" stroke-width="10" stroke-linecap="round"/><path d="M146,204 L140,224 M154,204 L160,224" stroke="${sk}" stroke-width="5.5" stroke-linecap="round"/>`;
+      s += armWrap(a, side, back ? null : act);
     });
     // 목
     s += `<rect x="90" y="112" width="20" height="18" fill="${sk}" ${OUT}/>`;
@@ -189,26 +230,59 @@
       else s += `<path d="M84,122 L100,140 L90,150 Z M116,122 L100,140 L110,150 Z" fill="#fff" ${OUT}/><g fill="${LINE}"><circle cx="100" cy="158" r="2.5"/><circle cx="100" cy="174" r="2.5"/><circle cx="100" cy="190" r="2.5"/></g>`;
     }
     if (c.top === 'tee' && !back) s += `<path d="M88,124 Q100,134 112,124" fill="none" stroke="${shade(tc, -0.3)}" stroke-width="2.5"/>`;
+    if (c.top === 'pe') {
+      s += `<path d="M86,124 Q100,132 114,124" fill="none" stroke="#fff" stroke-width="3"/>`;
+      if (!back) s += `<path d="M100,130 L100,204" stroke="${light ? '#9aa' : '#fff'}" stroke-width="3"/>`;
+    }
+    if (c.top === 'soccer') {
+      const nc = light ? '#3B3F4A' : '#fff';
+      if (!back) s += `<path d="M88,123 L100,136 L112,123" fill="none" stroke="${nc}" stroke-width="3" stroke-linejoin="round"/>`;
+      s += `<text x="100" y="${back ? 186 : 184}" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="${back ? 40 : 30}" fill="${nc}" stroke="${LINE}" stroke-width="1.2">10</text>`;
+    }
+    if (c.top === 'dress') {
+      s += `<path d="M60,176 L140,176 L158,228 C120,236 80,236 42,228 Z" fill="${tc}" ${OUT}/>`;
+      s += `<path d="M62,178 L138,178" stroke="${shade(tc, -0.25)}" stroke-width="4"/>`;
+      if (!back) s += `<path d="M86,124 Q100,140 114,124" fill="#fff" ${OUT}/>`;
+    }
+    if (c.top === 'hanbok' && !back) {
+      const rc = tc === '#F25C54' ? '#4F7BE8' : '#E5484D';
+      s += `<path d="M84,124 L114,162" stroke="${LINE}" stroke-width="10" stroke-linecap="round"/><path d="M84,124 L114,162" stroke="#fff" stroke-width="6" stroke-linecap="round"/>`;
+      s += `<path d="M114,160 C110,172 106,184 102,196 M114,160 C118,174 122,184 126,192" fill="none" stroke="${LINE}" stroke-width="9" stroke-linecap="round"/><path d="M114,160 C110,172 106,184 102,196 M114,160 C118,174 122,184 126,192" fill="none" stroke="${rc}" stroke-width="5" stroke-linecap="round"/>`;
+    }
     return s;
+  }
+  /** 동작에 따라 앞에 덧붙이는 그림 (하트) */
+  function actExtras(act) {
+    if (act !== 'heart') return '';
+    const H = 'M0,10 C-22,-4 -14,-22 0,-10 C14,-22 22,-4 0,10 Z';
+    const floatH = (x, y, d) => `<g transform="translate(${x},${y})"><g><path d="${H}" transform="scale(.5)" fill="#FF5C93" stroke="${LINE}" stroke-width="2.5"/>` +
+      `<animateTransform attributeName="transform" type="translate" values="0 0;0 -30" dur="1.6s" begin="${d}s" repeatCount="indefinite"/>` +
+      `<animate attributeName="opacity" values="0;1;0" dur="1.6s" begin="${d}s" repeatCount="indefinite"/></g></g>`;
+    return `<g transform="translate(100,168)"><path d="${H}" fill="#FF5C93" stroke="${LINE}" stroke-width="2.5"><animateTransform attributeName="transform" type="scale" values="1;1.3;1" dur="0.9s" repeatCount="indefinite"/></path></g>` +
+      floatH(170, 60, 0) + floatH(30, 70, 0.8);
   }
   /**
    * 캐릭터 SVG 문자열. view: 'front' | 'back'. opts.crop: 'full'(기본) | 'bust' | 'head'
+   * opts.act: true 이면 고른 동작(손 흔들기·브이·점프·하트)을 움직여서 보여 줘요(앞모습만).
    */
   EC.charSVG = function (raw, view, opts) {
     const c = norm(raw), o = opts || {};
     const sk = SKIN[c.skin], h = hairParts(c), back = view === 'back';
+    const act = o.act && !back ? c.act : null;
     const vb = o.crop === 'head' ? '28 -4 144 144' : o.crop === 'bust' ? '10 -6 180 216' : '0 -6 200 264';
-    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" class="${o.cls || ''}" aria-hidden="true">`;
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" class="${o.cls || ''}" aria-hidden="true"${act ? ' style="overflow:visible"' : ''}>`;
+    if (act === 'jump') s += `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -20;0 0" keyTimes="0;0.45;1" calcMode="spline" keySplines="0.2 0.6 0.4 1;0.6 0 0.8 0.4" dur="0.7s" repeatCount="indefinite"/>`;
     if (!back) s += h.back;
-    s += bodySVG(c, view);
+    s += bodySVG(c, view, act);
     s += `<circle cx="55" cy="86" r="9" fill="${sk}" ${OUT}/><circle cx="145" cy="86" r="9" fill="${sk}" ${OUT}/>`;
     s += `<circle cx="100" cy="78" r="46" fill="${sk}" ${OUT}/>`;
     if (back) {
       s += h.backView + accSVG(c, 'back');
     } else {
       if (c.blush) s += `<ellipse cx="71" cy="100" rx="8" ry="5" fill="#FF8C9E" opacity=".55"/><ellipse cx="129" cy="100" rx="8" ry="5" fill="#FF8C9E" opacity=".55"/>`;
-      s += eyesSVG(c) + mouthSVG(c) + h.front + accSVG(c, 'front');
+      s += eyesSVG(c) + mouthSVG(c) + h.front + accSVG(c, 'front') + actExtras(act);
     }
+    if (act === 'jump') s += '</g>';
     return s + '</svg>';
   };
 

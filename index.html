@@ -52,6 +52,17 @@
   .chip .sw { width: 38px; height: 38px; border-radius: 50%; border: 2px solid rgba(0,0,0,.18); }
   .chip svg { width: 64px; height: 64px; }
   .chip small { display: block; font-size: 13px; color: var(--sub); }
+  .chip.big { padding: 8px 10px; }
+  .chip.big svg { width: 96px; height: 120px; }
+  .chip.big small { font-size: 16px; color: var(--ink); font-family: 'Jua', sans-serif; }
+  .ctabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; border-bottom: 2px solid var(--line); padding-bottom: 10px; }
+  .ctabs button { border: 0; background: #f3ebe1; border-radius: 999px; padding: 9px 16px; font-family: 'Jua', sans-serif; font-size: 18px; color: var(--ink); }
+  .ctabs button.on { background: var(--pri); color: #fff; }
+  .gacha { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; max-width: 820px; margin: 0 auto; }
+  .gcard { border: 3px solid var(--line); background: linear-gradient(#DDF1FC, #FFF8EE); border-radius: 18px; padding: 10px; animation: deal .45s cubic-bezier(.3,1.5,.5,1) both; }
+  .gcard:hover { border-color: var(--pri); transform: translateY(-4px); }
+  .gcard svg { width: 100%; max-height: 26vh; }
+  @keyframes deal { from { transform: translateY(30px) rotate(-6deg) scale(.7); opacity: 0; } }
 
   /* 인사말 */
   .msg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
@@ -72,7 +83,7 @@
   .done-box { text-align: center; padding: 30px; }
   .done-box svg { width: 220px; animation: hop 1s ease-in-out infinite; }
   @keyframes hop { 50% { transform: translateY(-14px); } }
-  @media (max-width: 860px) { .maker, .msg-grid, .tvcard { grid-template-columns: 1fr; } .preview { position: static; } }
+  @media (max-width: 860px) { .maker, .msg-grid, .tvcard { grid-template-columns: 1fr; } .preview { position: static; } .gacha { grid-template-columns: repeat(2, 1fr); } }
 </style>
 </head>
 <body>
@@ -160,7 +171,7 @@
       if (!r.ok) { toast(EC.errText(r)); b.disabled = false; return; }
       const s = r.student;
       st.me = { no: s.no, name: s.name };
-      st.seat = s.seat && EC.SEATS.includes(s.seat) ? s.seat : ''; st.char = s.char ? EC.normChar(s.char) : EC.randomChar();
+      st.seat = s.seat && EC.SEATS.includes(s.seat) ? s.seat : ''; st.char = s.char ? EC.normChar(s.char) : EC.randomChar(); st.gacha = !s.char; st.charTab = 'face';
       st.msg = s.msg || ''; st.voice = Object.assign({}, EC.DEFAULT_VOICE, s.voice || {}); st.gPicked = !!s.voice;
       st.reached = s.time ? 3 : 0;
       go('seat');
@@ -209,43 +220,75 @@
   }
 
   /* ---------- 캐릭터 만들기 ---------- */
-  const GROUPS = [
-    ['skin', '피부색', 'color'], ['hair', '머리 모양', 'hair'], ['hairColor', '머리 색', 'color'],
-    ['eyes', '눈', 'face'], ['mouth', '입', 'face'], ['blush', '볼터치', 'face'],
-    ['top', '옷', 'body'], ['topColor', '옷 색', 'color'], ['pants', '바지 색', 'color'], ['acc', '꾸미기', 'head']
+  const GROUPS = {
+    skin: ['피부색', 'color'], hair: ['머리 모양', 'hair'], hairColor: ['머리 색', 'color'],
+    eyes: ['눈', 'face'], mouth: ['입', 'face'], blush: ['볼터치', 'face'],
+    top: ['옷', 'body'], topColor: ['옷 색', 'color'], pants: ['바지 색', 'color'], acc: ['꾸미기', 'head'],
+    act: ['TV에 나올 때 하는 동작', 'act']
+  };
+  const TABS = [
+    ['face', '😊 얼굴', ['skin', 'eyes', 'mouth', 'blush']],
+    ['hair', '💇 머리', ['hair', 'hairColor']],
+    ['body', '👕 옷', ['top', 'topColor', 'pants']],
+    ['acc', '🎀 꾸미기', ['acc']],
+    ['act', '🎬 동작', ['act']]
   ];
+  /* 처음 만드는 학생은 무작위 친구 6명 가운데 나랑 닮은 친구를 먼저 골라요 */
+  function showGacha() {
+    const cards = Array.from({ length: 6 }, () => EC.randomChar());
+    main.innerHTML = `<div class="panel"><p class="title">나랑 닮은 친구를 골라요!</p>
+      <p class="hint">마음에 드는 친구를 누르면, 그다음에 머리·옷·표정을 내 마음대로 고칠 수 있어요.</p>
+      <div class="gacha">${cards.map((c, i) => `<button class="gcard" data-i="${i}" style="animation-delay:${i * 0.08}s">${EC.charSVG(c, 'front')}</button>`).join('')}</div>
+      <p style="text-align:center;margin:16px 0 0"><button class="btn ghost" id="again">🎲 다른 친구들 뽑기</button></p></div>
+      <div class="nav"><button class="btn ghost" id="back">← 자리</button><span></span></div>`;
+    $$('.gcard').forEach((b) => b.onclick = () => { st.char = cards[+b.dataset.i]; st.gacha = false; st.charTab = 'face'; showChar(); });
+    $('#again').onclick = showGacha;
+    $('#back').onclick = () => go('seat');
+  }
   function showChar() {
+    if (st.gacha) return showGacha();
+    st.charTab = st.charTab || 'face';
     main.innerHTML = `<div class="maker">
       <div class="preview panel"><div id="pv"></div>
-        <div class="flip"><button class="btn small" data-v="front">앞모습</button><button class="btn ghost small" data-v="back">뒷모습</button><button class="btn ghost small" id="rand">🎲 아무거나</button></div></div>
-      <div class="opts panel" id="opts"></div></div>
+        <div class="flip"><button class="btn small" data-v="front">앞모습</button><button class="btn ghost small" data-v="back">뒷모습</button><button class="btn ghost small" id="rand">🎲 다시 뽑기</button></div></div>
+      <div class="panel"><div class="ctabs" id="ctabs"></div><div class="opts" id="opts"></div></div></div>
       <div class="nav"><button class="btn ghost" id="back">← 자리</button><button class="btn" id="next">다음: 인사말 쓰기 →</button></div>`;
     $$('.flip [data-v]').forEach((b) => b.onclick = () => {
       st.previewView = b.dataset.v;
       $$('.flip [data-v]').forEach((x) => x.classList.toggle('ghost', x !== b));
       drawPreview();
     });
-    $('#rand').onclick = () => { st.char = EC.randomChar(); drawPreview(); drawOpts(); };
+    $('#rand').onclick = () => { st.gacha = true; showGacha(); };
     $('#back').onclick = () => go('seat');
     $('#next').onclick = () => go('msg');
     drawPreview(); drawOpts();
   }
-  function drawPreview() { $('#pv').innerHTML = EC.charSVG(st.char, st.previewView); }
+  function drawPreview() { $('#pv').innerHTML = EC.charSVG(st.char, st.previewView, { act: true }); }
   function drawOpts() {
+    const tabs = $('#ctabs');
+    tabs.innerHTML = TABS.map(([id, label]) => `<button class="${id === st.charTab ? 'on' : ''}" data-t="${id}">${label}</button>`).join('');
+    $$('button', tabs).forEach((b) => b.onclick = () => {
+      st.charTab = b.dataset.t;
+      if (st.charTab === 'act' && st.previewView !== 'front') { st.previewView = 'front'; $$('.flip [data-v]').forEach((x) => x.classList.toggle('ghost', x.dataset.v !== 'front')); drawPreview(); }
+      drawOpts();
+    });
     const box = $('#opts');
-    box.innerHTML = GROUPS.map(([k, label, kind]) => {
+    const keys = (TABS.find((t) => t[0] === st.charTab) || TABS[0])[2];
+    box.innerHTML = keys.map((k) => {
+      const [label, kind] = GROUPS[k];
       const chips = EC.CHAR_OPTIONS[k].map((o) => {
         const sel = st.char[k] === o.v ? ' sel' : '';
         let inner;
         if (kind === 'color') inner = `<span class="sw" style="background:${o.color}"></span>`;
         else {
           const c = Object.assign({}, st.char, { [k]: o.v });
-          const view = 'front', crop = kind === 'body' ? 'bust' : 'head';
-          inner = EC.charSVG(c, view, { crop }) + `<small>${esc(o.label)}</small>`;
+          const crop = kind === 'act' ? 'full' : kind === 'body' ? 'bust' : 'head';
+          inner = EC.charSVG(c, 'front', { crop, act: kind === 'act' }) + `<small>${esc(o.label)}</small>`;
         }
-        return `<button class="chip${sel}" data-k="${k}" data-v="${esc(JSON.stringify(o.v))}" title="${esc(o.label || '')}">${inner}</button>`;
+        return `<button class="chip${kind === 'act' ? ' big' : ''}${sel}" data-k="${k}" data-v="${esc(JSON.stringify(o.v))}" title="${esc(o.label || '')}">${inner}</button>`;
       }).join('');
-      return `<div class="opt-row"><h3>${label}</h3><div class="chips">${chips}</div></div>`;
+      const tip = kind === 'act' ? '<p class="hint" style="margin:0 0 8px">상영할 때 TV에 내가 나오면 이 동작을 해요.</p>' : '';
+      return `<div class="opt-row"><h3>${label}</h3>${tip}<div class="chips">${chips}</div></div>`;
     }).join('');
     $$('.chip', box).forEach((b) => b.onclick = () => {
       st.char[b.dataset.k] = JSON.parse(b.dataset.v);
@@ -312,7 +355,7 @@
   function showCheck() {
     main.innerHTML = `<div class="panel"><p class="title">이렇게 TV에 나와요</p>
       <p class="hint">자리: <b>${esc(EC.seatLabel(st.seat))}</b> · 고치고 싶으면 위의 단계를 눌러요.</p>
-      <div class="tvcard"><div>${EC.charSVG(st.char, 'front')}</div><div><div class="nm">${st.me.no}번 ${esc(st.me.name)}</div><div class="ms">${esc(st.msg.trim())}</div></div></div></div>
+      <div class="tvcard"><div>${EC.charSVG(st.char, 'front', { act: true })}</div><div><div class="nm">${st.me.no}번 ${esc(st.me.name)}</div><div class="ms">${esc(st.msg.trim())}</div></div></div></div>
       <div class="nav"><button class="btn ghost" id="back">← 인사말</button><button class="btn green" id="send" style="font-size:22px;padding:14px 34px">🎬 다 됐어요! 내기</button></div>`;
     $('#back').onclick = () => go('msg');
     $('#send').onclick = send;

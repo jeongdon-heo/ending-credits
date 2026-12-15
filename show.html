@@ -22,6 +22,7 @@
   @keyframes tw { to { opacity: .35; } }
   .tv-kid { position: absolute; inset: 0; display: grid; grid-template-columns: 150px 1fr; align-items: center; padding: 10px 16px 10px 8px; gap: 8px; }
   .tv-kid .who svg { width: 150px; height: 200px; animation: wave 1.4s ease-in-out infinite; transform-origin: 50% 100%; }
+  .tv-kid .who { overflow: visible; }
   @keyframes wave { 25% { transform: rotate(-3deg) translateY(-3px); } 75% { transform: rotate(3deg) translateY(-3px); } }
   .tv-kid .nm { font-family: 'Jua', sans-serif; font-size: 22px; color: #FFD66B; margin-bottom: 6px; }
   .tv-kid .ms { font-family: 'Jua', sans-serif; font-size: 17px; line-height: 1.42; word-break: keep-all; overflow-wrap: anywhere; min-height: 2em; }
@@ -218,7 +219,7 @@
     if (kid) { kid.classList.add('up'); tag.textContent = s.name; tag.classList.add('big'); }
     await wait(1500);
     const msg = (s.msg || '').trim();
-    $('#tv').innerHTML = `<div class="tv-kid fadein"><div class="who">${EC.charSVG(s.char, 'front')}</div>
+    $('#tv').innerHTML = `<div class="tv-kid fadein"><div class="who">${EC.charSVG(s.char, 'front', { act: true })}</div>
       <div><div class="nm">${s.no}번 ${esc(s.name)}</div><div class="ms ${msg.length > 48 ? 'small' : ''}" id="ms"><span class="said"></span><span class="rest">${esc(msg)}</span></div></div></div>`;
     zoomTV(true);
     await wait(1500);
