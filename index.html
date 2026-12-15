@@ -161,7 +161,7 @@
       const s = r.student;
       st.me = { no: s.no, name: s.name };
       st.seat = s.seat && EC.SEATS.includes(s.seat) ? s.seat : ''; st.char = s.char ? EC.normChar(s.char) : EC.randomChar();
-      st.msg = s.msg || ''; st.voice = Object.assign({}, EC.DEFAULT_VOICE, s.voice || {});
+      st.msg = s.msg || ''; st.voice = Object.assign({}, EC.DEFAULT_VOICE, s.voice || {}); st.gPicked = !!s.voice;
       st.reached = s.time ? 3 : 0;
       go('seat');
     });
@@ -263,15 +263,20 @@
         <div class="count"><span id="cnt">0</span> / ${MAX}자</div></div>
       <div class="panel"><p class="title">내 목소리 고르기</p>
         <p class="hint">눌러 보고 마음에 드는 걸 골라요. 선생님 컴퓨터에서는 조금 다르게 들릴 수 있어요.</p>
-        <div class="voices" id="presets"></div>
         <div class="vsel" id="vsel"></div>
+        <p class="hint" id="vselHint" style="margin:4px 0 8px"></p>
+        <div class="voices" id="presets"></div>
         <div class="slider"><span>높낮이</span><input type="range" id="pitch" min="0.1" max="2" step="0.1"><span id="pv2"></span></div>
         <div class="slider"><span>빠르기</span><input type="range" id="rate" min="0.6" max="1.6" step="0.05"><span id="rv"></span></div>
         <p style="margin:14px 0 0"><button class="btn green" id="listen">▶ 내 인사말 들어 보기</button></p></div></div>
       <div class="nav"><button class="btn ghost" id="back">← 캐릭터</button><button class="btn" id="next">다음: 확인하고 내기 →</button></div>`;
     const ta = $('#msg');
     ta.value = st.msg;
-    const upd = () => { st.msg = ta.value; $('#cnt').textContent = ta.value.length; $('#next').disabled = !ta.value.trim(); };
+    const upd = () => {
+      st.msg = ta.value; $('#cnt').textContent = ta.value.length;
+      $('#next').disabled = !ta.value.trim() || !st.gPicked;
+      $('#vselHint').innerHTML = st.gPicked ? '' : '<b style="color:var(--warn)">먼저 여자 목소리, 남자 목소리 가운데 하나를 골라요.</b>';
+    };
     ta.oninput = upd; upd();
     $('#presets').innerHTML = EC.VOICE_PRESETS.map((p) => `<button data-k="${p.key}">${p.label}</button>`).join('');
     $$('#presets button').forEach((b) => b.onclick = () => {
@@ -285,12 +290,17 @@
     $('#back').onclick = () => { EC.stopSpeak(); go('char'); };
     $('#next').onclick = () => { EC.stopSpeak(); go('check'); };
     syncVoiceUI();
+    const box = $('#vsel');
+    const cur = st.gPicked ? (+st.voice.v || 0) % 2 : -1;
+    box.innerHTML = EC.GENDERS.map((G) => `<button class="btn ${G.v === cur ? '' : 'ghost'}" data-g="${G.v}">${G.label}</button>`).join('');
+    $$('button', box).forEach((b) => b.onclick = () => {
+      st.voice.v = +b.dataset.g; st.gPicked = true;
+      $$('button', box).forEach((x) => x.classList.toggle('ghost', x !== b));
+      upd(); EC.speak(st.msg.trim() || '안녕! 이 목소리 어때?', st.voice);
+    });
+    upd();
     const vs = await EC.voicesReady();
-    const box = $('#vsel'); if (!box) return;
-    if (vs.length > 1) {
-      box.innerHTML = vs.map((v, i) => `<button class="btn small ${i === (st.voice.v % vs.length) ? '' : 'ghost'}" data-i="${i}">🎙️ 목소리 ${i + 1}</button>`).join('');
-      $$('button', box).forEach((b) => b.onclick = () => { st.voice.v = +b.dataset.i; $$('button', box).forEach((x) => x.classList.toggle('ghost', x !== b)); EC.speak(st.msg.trim() || '안녕! 이 목소리 어때?', st.voice); });
-    } else if (!vs.length) box.innerHTML = '<p class="hint">이 컴퓨터에서는 한국어 목소리를 찾지 못했어요. 그래도 골라 두면 상영할 때 선생님 컴퓨터 목소리로 나와요.</p>';
+    if (!vs.length && $('#vselHint') && st.gPicked) $('#vselHint').textContent = '이 기기에서는 한국어 목소리를 찾지 못했어요. 그래도 골라 두면 상영할 때 선생님 컴퓨터 목소리로 나와요.';
   }
   function syncVoiceUI() {
     $$('#presets button').forEach((b) => b.classList.toggle('sel', b.dataset.k === st.voice.preset));

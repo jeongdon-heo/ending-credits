@@ -359,7 +359,8 @@
     document.title = EC.titleOf(data.settings) + ' — 상영';
     $('#startCard').innerHTML = `<h1>🎬 ${esc(EC.titleOf(data.settings))}</h1>
       <p class="hint">${esc(EC.classOf(data.settings))} · TV에 나올 친구 <b>${list.length}명</b> · 약 ${mins}분</p>
-      <p class="hint">한국어 목소리: ${vs.length ? vs.length + '개 찾음' : '<b style="color:var(--warn)">못 찾았어요 — 크롬에서 열었는지 확인해 주세요</b>'}</p>
+      <p class="hint">목소리: ${vs.length ? esc(EC.voiceSummary()) : '<b style="color:var(--warn)">한국어 목소리를 못 찾았어요 — 엣지(또는 크롬)에서 열었는지 확인해 주세요</b>'}</p>
+      ${vs.length && !vs.some((v) => /natural|neural/i.test(v.name)) ? '<p class="hint" style="font-size:14px">💡 <b>엣지(Edge)</b>로 열면 사람 같은 자연스러운 목소리로 나와요.</p>' : ''}
       <div class="row"><label class="btn ghost small" style="cursor:pointer">📷 반 사진 고르기 (여러 장 가능)<input type="file" id="photo" accept="image/*" multiple hidden></label><span class="hint" id="photoName">Ctrl이나 Shift를 누른 채로 누르면 여러 장을 고를 수 있어요. 사진은 이 컴퓨터 안에서만 쓰여요.</span></div>
       <div id="photoPrev"></div>
       <div class="row"><button class="btn ghost small" id="test">🔊 소리 시험</button><span class="hint">음악과 목소리가 들리는지 확인해요.</span></div>

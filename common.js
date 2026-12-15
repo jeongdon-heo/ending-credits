@@ -343,15 +343,40 @@
     { key: 'robot', label: '🤖 로봇', pitch: 0.1, rate: 0.8 },
     { key: 'turtle', label: '🐢 느릿느릿', pitch: 0.9, rate: 0.65 }
   ];
+  /* 목소리의 v 값: 0 = 여자 목소리, 1 = 남자 목소리 (기기마다 들어 있는 목소리가 달라서 번호 대신 남녀로 골라요) */
   EC.DEFAULT_VOICE = { v: 0, pitch: 1, rate: 1, preset: 'normal' };
+  EC.GENDERS = [{ v: 0, label: '👧 여자 목소리' }, { v: 1, label: '👦 남자 목소리' }];
+  const MALE = /injoon|hyunsu|bongjin|gookmin|minsu|jinho|\bmale\b/i;
   let voiceCache = [];
+  /** 자연스러운 목소리(엣지의 'Natural')를 먼저, 그다음 컴퓨터 안 목소리, 구글 목소리는 마지막 */
+  function voiceRank(v) {
+    if (/natural|neural/i.test(v.name)) return 0;
+    if (!/google/i.test(v.name)) return 1;
+    return 2;
+  }
   EC.koVoices = function () {
     if (!('speechSynthesis' in window)) return [];
     const all = speechSynthesis.getVoices().filter((v) => /^ko/i.test(v.lang));
-    // 구글 목소리를 먼저, 그다음 나머지 (같은 컴퓨터에서는 늘 같은 순서)
-    all.sort((a, b) => (/google/i.test(b.name) ? 1 : 0) - (/google/i.test(a.name) ? 1 : 0) || a.name.localeCompare(b.name));
+    all.sort((a, b) => voiceRank(a) - voiceRank(b) || a.name.localeCompare(b.name));
     voiceCache = all;
     return all;
+  };
+  EC.isMaleVoice = (v) => MALE.test(v.name);
+  /** 남녀(g: 0 여자, 1 남자)에 맞는 목소리를 골라요. 맞는 남자 목소리가 없으면 여자 목소리를 낮춰서 써요(lower: true). */
+  EC.pickVoice = function (g) {
+    const list = voiceCache.length ? voiceCache : EC.koVoices();
+    if (!list.length) return { voice: null, lower: g === 1 };
+    const want = list.filter((v) => EC.isMaleVoice(v) === (g === 1));
+    if (want.length) return { voice: want[0], lower: false };
+    return { voice: list[0], lower: g === 1 && !EC.isMaleVoice(list[0]) };
+  };
+  /** 상영 화면에서 보여 줄 목소리 이름 */
+  EC.voiceSummary = function () {
+    return EC.GENDERS.map((G) => {
+      const p = EC.pickVoice(G.v);
+      const nm = p.voice ? p.voice.name.replace(/^Microsoft\s+/i, '').replace(/\s*-\s*Korean.*$/i, '') : '기본 목소리';
+      return `${G.label.split(' ')[0]} ${nm}${p.lower ? ' (낮춰서)' : ''}`;
+    }).join(' · ');
   };
   EC.voicesReady = function () {
     return new Promise((res) => {
@@ -364,12 +389,7 @@
       setTimeout(fin, 2500);
     });
   };
-  EC.voiceName = function (i) {
-    const list = voiceCache.length ? voiceCache : EC.koVoices();
-    if (!list.length) return '기본 목소리';
-    const v = list[i % list.length];
-    return `목소리 ${(i % list.length) + 1}`;
-  };
+  EC.voiceName = function (i) { return (EC.GENDERS[(+i || 0) % 2] || EC.GENDERS[0]).label; };
   let speakTimer = null;
   /** 말하기. 끝나면 풀리는 약속(Promise)을 돌려줘요. onBoundary(글자위치)로 자막을 맞출 수 있어요. */
   EC.speak = function (text, voice, onBoundary) {
@@ -378,10 +398,14 @@
       speechSynthesis.cancel();
       const vc = Object.assign({}, EC.DEFAULT_VOICE, voice || {});
       const u = new SpeechSynthesisUtterance(text);
-      const list = voiceCache.length ? voiceCache : EC.koVoices();
-      if (list.length) u.voice = list[(vc.v || 0) % list.length];
+      const pick = EC.pickVoice((+vc.v || 0) % 2);
+      if (pick.voice) u.voice = pick.voice;
       u.lang = 'ko-KR';
-      u.pitch = Math.max(0, Math.min(2, +vc.pitch || 1));
+      let pitch = Math.max(0, Math.min(2, +vc.pitch || 1));
+      if (pick.lower) pitch *= 0.7; // 남자 목소리가 없으면 여자 목소리를 낮춰요
+      // 구글 목소리는 아주 높거나 낮으면 소리가 깨져요. 그럴 땐 덜 높게/덜 낮게 해요.
+      if (pick.voice && /google/i.test(pick.voice.name)) pitch = Math.max(0.6, Math.min(1.4, pitch));
+      u.pitch = pitch;
       u.rate = Math.max(0.5, Math.min(2, +vc.rate || 1));
       let finished = false;
       const fin = () => { if (finished) return; finished = true; clearTimeout(speakTimer); resolve(); };
