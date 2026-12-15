@@ -2,7 +2,7 @@
  * 우리들의 엔딩크레딧 — 구글 시트 저장소
  * 이 코드는 선생님 구글 시트(확장 프로그램 → Apps Script)에 붙여 넣어 써요.
  * 학생 자료는 이 시트에만 저장돼요.
- * 코드 판: 3 (캐릭터 동작 'act' 저장, 자리가 날짜로 바뀌는 문제 고침)
+ * 코드 판: 4 (캐릭터 그림체 'style' 저장)
  */
 var SET = '설정', STU = '학생';
 var HEAD = ['번호', '이름', '자리', '인사말', '캐릭터', '목소리', '제출시각', '상영제외'];
@@ -109,7 +109,7 @@ function doPost(e) {
 
 function cleanChar_(c) {
   if (!c || typeof c !== 'object') return null;
-  var o = {}, keys = ['skin', 'hair', 'hairColor', 'eyes', 'mouth', 'blush', 'top', 'topColor', 'pants', 'acc', 'act'];
+  var o = {}, keys = ['skin', 'hair', 'hairColor', 'eyes', 'mouth', 'blush', 'top', 'topColor', 'pants', 'acc', 'act', 'style'];
   keys.forEach(function (k) { var v = c[k]; if (typeof v === 'number' || typeof v === 'boolean' || (typeof v === 'string' && v.length < 20)) o[k] = v; });
   return o;
 }

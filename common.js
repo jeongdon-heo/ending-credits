@@ -53,20 +53,21 @@
       { v: 'catears', label: '고양이 귀' }, { v: 'bunny', label: '토끼 귀' }, { v: 'bandaid', label: '반창고' }
     ],
     blush: [{ v: true, label: '볼터치 있음' }, { v: false, label: '없음' }],
+    style: [{ v: 'basic', label: '귀여운 그림체' }, { v: 'water', label: '수채화 동화' }, { v: 'anime', label: '애니메이션' }],
     act: [
       { v: 'wave', label: '👋 손 흔들기' }, { v: 'v', label: '✌️ 브이' },
       { v: 'jump', label: '🦘 점프' }, { v: 'heart', label: '💖 하트' }
     ]
   };
   EC.CHAR_OPTIONS = OPT;
-  EC.DEFAULT_CHAR = { skin: 1, hair: 'short', hairColor: 0, eyes: 'dot', mouth: 'smile', blush: true, top: 'tee', topColor: 5, pants: 0, acc: 'none', act: 'wave' };
+  EC.DEFAULT_CHAR = { skin: 1, hair: 'short', hairColor: 0, eyes: 'dot', mouth: 'smile', blush: true, top: 'tee', topColor: 5, pants: 0, acc: 'none', act: 'wave', style: 'basic' };
   EC.randomChar = function () {
     const pick = (a) => a[Math.floor(Math.random() * a.length)].v;
     return {
       skin: pick(OPT.skin.slice(0, 4)), hair: pick(OPT.hair), hairColor: pick(OPT.hairColor.slice(0, 5)),
       eyes: pick(OPT.eyes), mouth: pick(OPT.mouth), blush: Math.random() < 0.7, top: pick(OPT.top),
       topColor: pick(OPT.topColor), pants: pick(OPT.pants), acc: Math.random() < 0.45 ? 'none' : pick(OPT.acc),
-      act: pick(OPT.act)
+      act: pick(OPT.act), style: pick(OPT.style)
     };
   };
   function norm(c) {
@@ -108,6 +109,7 @@
   function hairParts(c) {
     const hc = HAIRC[c.hairColor], g = `fill="${hc}" ${OUT}`;
     const r = { back: '', front: '', backView: '' };
+    if (c._noHair) return r;
     const cover = `<path d="${P.backCover}" ${g}/>`;
     switch (c.hair) {
       case 'short': r.front = `<path d="${P.cap}" ${g}/>`; r.backView = cover; break;
@@ -135,6 +137,17 @@
   }
   function eyesSVG(c) {
     const D = LINE;
+    if (c.style === 'water' && ['dot', 'shine', 'big'].includes(c.eyes)) {
+      const big = c.eyes !== 'dot';
+      return [82, 118].map((x) => `<ellipse cx="${x}" cy="87" rx="${big ? 5.6 : 4.6}" ry="${big ? 7.2 : 6.2}" fill="#3b2a26"/><circle cx="${x + 1.6}" cy="84.5" r="${big ? 2.3 : 1.8}" fill="#fff" opacity=".9"/>` +
+        (big ? `<circle cx="${x - 1.8}" cy="90" r="1.1" fill="#fff" opacity=".8"/>` : '')).join('');
+    }
+    if (c.style === 'anime' && ['dot', 'shine', 'big'].includes(c.eyes)) {
+      return [82, 118].map((x, i) => `<ellipse cx="${x}" cy="88" rx="7.2" ry="9.4" fill="#fff"/><ellipse cx="${x}" cy="89" rx="6" ry="8.6" fill="#5b3a2e"/>` +
+        `<ellipse cx="${x}" cy="93" rx="4.6" ry="4" fill="#c98f55" opacity=".85"/><ellipse cx="${x}" cy="90" rx="2.8" ry="4" fill="#1e1420"/>` +
+        `<ellipse cx="${x + (i ? -2.4 : 2.4)}" cy="84.5" rx="2.6" ry="3.2" fill="#fff"/><circle cx="${x + (i ? 2.2 : -2.2)}" cy="93" r="1.3" fill="#fff"/>` +
+        `<path d="M${x - 9},82 Q${x},74 ${x + 9},81" fill="none" stroke="#2a1c1e" stroke-width="3.2" stroke-linecap="round"/>`).join('');
+    }
     const dot = (x) => `<circle cx="${x}" cy="86" r="5.5" fill="${D}"/>`;
     const happy = (x) => `<path d="M${x - 8},89 Q${x},78 ${x + 8},89" fill="none" stroke="${D}" stroke-width="3.5" stroke-linecap="round"/>`;
     const star = (x) => { let p = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? 3.5 : 8.5; p += `${(x + rr * Math.cos(a)).toFixed(1)},${(86 + rr * Math.sin(a)).toFixed(1)} `; } return `<polygon points="${p}" fill="#F6C343" stroke="${D}" stroke-width="1.5"/>`; };
@@ -197,7 +210,7 @@
     return `<g transform="rotate(${p[0]} ${cx} 140)">${inner}${anim}</g>`;
   }
   function bodySVG(c, view, act) {
-    const sk = SKIN[c.skin], tc = TOPC[c.topColor], pc = PANTC[c.pants];
+    const sk = SKIN[c.skin], tc = c._tc || TOPC[c.topColor], pc = c._pc || PANTC[c.pants];
     const back = view === 'back';
     const sleeveFull = ['long', 'hoodie', 'collar', 'pe', 'hanbok'].includes(c.top);
     const light = tc === '#FFFFFF' || tc === '#F6D55C';
@@ -269,22 +282,49 @@
     const c = norm(raw), o = opts || {};
     const sk = SKIN[c.skin], h = hairParts(c), back = view === 'back';
     const act = o.act && !back ? c.act : null;
+    const sty = c.style;
     const vb = o.crop === 'head' ? '28 -4 144 144' : o.crop === 'bust' ? '10 -6 180 216' : '0 -6 200 264';
-    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" class="${o.cls || ''}" aria-hidden="true"${act ? ' style="overflow:visible"' : ''}>`;
+    let s = '';
     if (act === 'jump') s += `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -20;0 0" keyTimes="0;0.45;1" calcMode="spline" keySplines="0.2 0.6 0.4 1;0.6 0 0.8 0.4" dur="0.7s" repeatCount="indefinite"/>`;
     if (!back) s += h.back;
     s += bodySVG(c, view, act);
     s += `<circle cx="55" cy="86" r="9" fill="${sk}" ${OUT}/><circle cx="145" cy="86" r="9" fill="${sk}" ${OUT}/>`;
     s += `<circle cx="100" cy="78" r="46" fill="${sk}" ${OUT}/>`;
+    if (sty === 'water') s += `<circle cx="100" cy="78" r="44" fill="url(#ECSID_hd)"/>`;
     if (back) {
       s += h.backView + accSVG(c, 'back');
     } else {
       if (c.blush) s += `<ellipse cx="71" cy="100" rx="8" ry="5" fill="#FF8C9E" opacity=".55"/><ellipse cx="129" cy="100" rx="8" ry="5" fill="#FF8C9E" opacity=".55"/>`;
-      s += eyesSVG(c) + mouthSVG(c) + h.front + accSVG(c, 'front') + actExtras(act);
+      if (sty !== 'basic' && !c._noEyes) s += [82, 118].map((x) => `<path d="M${x - 8},72 Q${x},68 ${x + 8},72" fill="none" stroke="#4a3330" stroke-width="2" stroke-linecap="round" opacity=".8"/>`).join('') +
+        `<path d="M98,95 Q100,97 102,95" fill="none" stroke="#c98b74" stroke-width="1.8" stroke-linecap="round"/>`;
+      s += (c._noEyes ? '' : eyesSVG(c)) + (c._noMouth ? '' : mouthSVG(c)) + h.front;
+      if (sty === 'anime' && !c._noHair && c.acc !== 'cap') s += `<path d="M68,50 Q100,36 132,50" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".45"/>`;
+      s += accSVG(c, 'front') + actExtras(act);
     }
     if (act === 'jump') s += '</g>';
-    return s + '</svg>';
+    if (sty !== 'basic') s = styled(s, sty);
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" class="${o.cls || ''}" aria-hidden="true"${act ? ' style="overflow:visible"' : ''}>` + s + '</svg>';
   };
+  /* 수채화·애니메이션 그림체: 굵은 검은 테두리를 그 색보다 조금 진한 가는 선으로 바꾸고, 그림자를 얹어요 */
+  let SID = 0;
+  const BIG = 'x="-60" y="-80" width="320" height="400"';
+  function styled(s, sty) {
+    const id = 'ecs' + (++SID), w = sty === 'water';
+    s = s.replace(/<(path|rect|circle|ellipse|g)\b([^>]*?)fill="(#[0-9A-Fa-f]{6})"([^>]*?)stroke="#3a2a24" stroke-width="3"/g,
+      (m, t, a, f, b) => `<${t}${a}fill="${f}"${b}stroke="${shade(f, w ? -0.32 : -0.45)}" stroke-width="${w ? 1.6 : 1.8}"`);
+    s = s.split(LINE).join(w ? '#5a3d30' : '#3a2430').split('ECSID_').join(id);
+    const stops = w
+      ? '<stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#d8ab99"/>'
+      : '<stop offset="0" stop-color="#fff"/><stop offset=".64" stop-color="#fff"/><stop offset=".64" stop-color="#e2d9ee"/><stop offset="1" stop-color="#e2d9ee"/>';
+    const wob = w ? `<filter id="${id}w" filterUnits="userSpaceOnUse" ${BIG}><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="${SID % 9}"/>` +
+      `<feDisplacementMap in="SourceGraphic" scale="2.4" xChannelSelector="R" yChannelSelector="G"/><feColorMatrix type="saturate" values="0.85"/></filter>` +
+      `<radialGradient id="${id}hd" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#b8735e" stop-opacity=".18"/></radialGradient>` : '';
+    return `<defs><linearGradient id="${id}s" gradientUnits="userSpaceOnUse" x1="40" y1="20" x2="170" y2="250">${stops}</linearGradient>${wob}` +
+      `<filter id="${id}k" filterUnits="userSpaceOnUse" ${BIG}><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0"/></filter>` +
+      `<g id="${id}c"${w ? ` filter="url(#${id}w)"` : ''}>${s}</g>` +
+      `<mask id="${id}m" maskUnits="userSpaceOnUse" ${BIG}><use href="#${id}c" filter="url(#${id}k)"/></mask></defs>` +
+      `<use href="#${id}c"/><g mask="url(#${id}m)" style="mix-blend-mode:multiply"><rect ${BIG} fill="url(#${id}s)"/></g>`;
+  }
 
   /* ---------- 교실 자리 배치 ----------
      자리 이름은 '줄-자리' (예: '3-2'). 줄(col)은 교실 앞을 보고 왼쪽부터, 자리(row)는 앞에서부터 세요.
