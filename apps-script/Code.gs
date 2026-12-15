@@ -2,7 +2,7 @@
  * 우리들의 엔딩크레딧 — 구글 시트 저장소
  * 이 코드는 선생님 구글 시트(확장 프로그램 → Apps Script)에 붙여 넣어 써요.
  * 학생 자료는 이 시트에만 저장돼요.
- * 코드 판: 2 (캐릭터 동작 'act' 저장)
+ * 코드 판: 3 (캐릭터 동작 'act' 저장, 자리가 날짜로 바뀌는 문제 고침)
  */
 var SET = '설정', STU = '학생';
 var HEAD = ['번호', '이름', '자리', '인사말', '캐릭터', '목소리', '제출시각', '상영제외'];
@@ -73,15 +73,21 @@ function readStudents_() {
   for (var i = 1; i < v.length; i++) {
     var r = v[i]; if (!r[0] && !r[1]) continue;
     out.push({
-      row: i + 1, no: Number(r[0]), name: String(r[1]), seat: String(r[2] || ''), msg: String(r[3] || ''),
+      row: i + 1, no: Number(r[0]), name: String(r[1]), seat: seatStr_(r[2]), msg: String(r[3] || ''),
       char: parse_(r[4]), voice: parse_(r[5]), time: r[6] ? new Date(r[6]).getTime() : 0, exclude: r[7] === true || String(r[7]).toUpperCase() === 'TRUE' || r[7] === 'O'
     });
   }
   return out;
 }
 function parse_(x) { try { return x ? JSON.parse(x) : null; } catch (e) { return null; } }
+/** 자리 '1-2' 를 구글 시트가 날짜(1월 2일)로 바꿔 버린 경우 다시 '1-2' 로 돌려요 */
+function seatStr_(x) {
+  if (Object.prototype.toString.call(x) === '[object Date]' && !isNaN(x.getTime())) return (x.getMonth() + 1) + '-' + x.getDate();
+  return String(x || '');
+}
 function writeStudent_(s) {
   var t = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(STU);
+  t.getRange(s.row, 3).setNumberFormat('@'); // 자리 '1-2' 가 날짜로 바뀌지 않게 글자로 저장
   t.getRange(s.row, 1, 1, HEAD.length).setValues([[s.no, s.name, s.seat, s.msg,
     s.char ? JSON.stringify(s.char) : '', s.voice ? JSON.stringify(s.voice) : '', s.time ? new Date(s.time) : '', s.exclude ? 'O' : '']]);
 }
@@ -162,7 +168,7 @@ function handle_(a) {
         return [i + 1, n, o.seat || '', o.msg || '', o.char ? JSON.stringify(o.char) : '', o.voice ? JSON.stringify(o.voice) : '', o.time ? new Date(o.time) : '', o.exclude ? 'O' : ''];
       });
       if (t.getLastRow() > 1) t.getRange(2, 1, t.getLastRow() - 1, HEAD.length).clearContent();
-      if (rows.length) t.getRange(2, 1, rows.length, HEAD.length).setValues(rows);
+      if (rows.length) { t.getRange(2, 3, rows.length, 1).setNumberFormat('@'); t.getRange(2, 1, rows.length, HEAD.length).setValues(rows); }
       return { ok: true };
     case 'tStudent':
       if (!auth()) return { ok: false, err: 'pw' };
